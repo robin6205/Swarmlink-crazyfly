@@ -1,7 +1,7 @@
 from threading import Thread
 import motioncapture
 
-class MocapWrapper(Thread):
+class MocapThread(Thread):
     def __init__(self, mocap_system_type, host_name, body_name):
         Thread.__init__(self)
 
@@ -9,7 +9,7 @@ class MocapWrapper(Thread):
         self.host_name = host_name
         self.body_name = body_name
 
-        self.on_pose = None
+        self.cf = None
         self._stay_open = True
 
         self.start()
@@ -21,8 +21,7 @@ class MocapWrapper(Thread):
         mc = motioncapture.connect(self.mocap_system_type, {'hostname': self.host_name})
         while self._stay_open:
             mc.waitForNextFrame()
-            for name, obj in mc.rigidBodies.items():
-                if name == self.body_name:
-                    if self.on_pose:
-                        pos = obj.position
-                        self.on_pose([pos[0], pos[1], pos[2], obj.rotation])
+            if self.cf:
+                for name, obj in mc.rigidBodies.items():
+                    if name == self.body_name:
+                        self.cf.extpos.send_extpose(obj.position[0], obj.position[1], obj.position[2], obj.rotation.x, obj.rotation.y, obj.rotation.z, obj.rotation.w)

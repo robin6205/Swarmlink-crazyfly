@@ -1,7 +1,7 @@
 import time
 import numpy as np
 
-from mocap_wrapper import MocapWrapper
+from mocap_thread import MocapThread
 
 import cflib.crtp
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
@@ -16,21 +16,18 @@ mocap_system_type = 'vicon'
 
 
 uris = [
-    uri_helper.uri_from_env(default='radio://0/80/2M/E7E7E7E704'),
+    uri_helper.uri_from_env(default='radio://0/80/2M/E7E7E7E703'),
     uri_helper.uri_from_env(default='radio://0/80/2M/E7E7E7E705')
 ]
 
 rigid_body_names = [
     'cf_mocap_1',
-    'cf_mocap_2'
+    'cf_mocap_3'
 ]
 
 cflib.crtp.init_drivers()
 
-mocap_wrappers = [
-    MocapWrapper(mocap_system_type, host_name, rigid_body_names[0]),
-    MocapWrapper(mocap_system_type, host_name, rigid_body_names[1])
-]
+mocap_thread = MocapThread(mocap_system_type, host_name, rigid_body_names, uris)
 
 def init(scf: SyncCrazyflie):
     cf = scf.cf
@@ -67,13 +64,9 @@ def flight(scf: SyncCrazyflie):
 
 with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Start sending mocap data to the Crazyflies
-    mocap_wrappers[0].cf = swarm.cf(uris[0])
-    mocap_wrappers[1].cf = swarm.cf(uris[1])
-
-    swarm.reset_estimators()
+    mocap_thread.scf_list = swarm._cfs
 
     swarm.parallel_safe(init)
     swarm.parallel_safe(flight)
 
-mocap_wrappers[0].close()
-mocap_wrappers[1].close()
+mocap_thread.close()
