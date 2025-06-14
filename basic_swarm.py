@@ -5,7 +5,6 @@ from mocap_thread import MocapThread
 
 import cflib.crtp
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
-from cflib.utils import uri_helper
 from cflib.utils.reset_estimator import reset_estimator
 
 from cflib.crazyflie.swarm import CachedCfFactory
@@ -14,20 +13,20 @@ from cflib.crazyflie.swarm import Swarm
 host_name = '192.168.1.115'
 mocap_system_type = 'vicon'
 
+URI1 = 'radio://0/80/2M/E7E7E7E703'
+URI2 = 'radio://0/80/2M/E7E7E7E705'
 
-uris = [
-    uri_helper.uri_from_env(default='radio://0/80/2M/E7E7E7E703'),
-    uri_helper.uri_from_env(default='radio://0/80/2M/E7E7E7E705')
-]
+uris = {
+    URI1,
+    URI2,
+}
 
-rigid_body_names = [
-    'cf_mocap_1',
-    'cf_mocap_3'
-]
+mocap_threads = {
+    URI1: [MocapThread(mocap_system_type, host_name, 'cf_mocap_1')],
+    URI2: [MocapThread(mocap_system_type, host_name, 'cf_mocap_3')],
+}
 
 cflib.crtp.init_drivers()
-
-mocap_thread = MocapThread(mocap_system_type, host_name, rigid_body_names, uris)
 
 def init(scf: SyncCrazyflie):
     cf = scf.cf
@@ -53,6 +52,13 @@ def flight(scf: SyncCrazyflie):
     print('Taking off...')
     time.sleep(3)
 
+    # Go to position
+    if cf.link_uri == URI1:
+        cf.high_level_commander.go_to(0.0, 0.0, 1.0, 0.0, 2.0)
+    elif cf.link_uri == URI2:
+        cf.high_level_commander.go_to(1.0, 0.0, 1.0, 0.0, 2.0)
+    time.sleep(3)
+
     # Land
     cf.commander.send_notify_setpoint_stop()
     cf.high_level_commander.land(0.0, 2.0)
@@ -64,9 +70,10 @@ def flight(scf: SyncCrazyflie):
 
 with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Start sending mocap data to the Crazyflies
-    mocap_thread.scf_list = swarm._cfs
+    swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
 
     swarm.parallel_safe(init)
     swarm.parallel_safe(flight)
 
-mocap_thread.close()
+for mocap_thread in mocap_threads.values():
+    mocap_thread[0].close()

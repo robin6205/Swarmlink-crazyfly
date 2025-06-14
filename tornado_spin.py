@@ -6,13 +6,12 @@ from mocap_thread import MocapThread
 import cflib.crtp
 from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
-from cflib.utils import uri_helper
 from cflib.utils.reset_estimator import reset_estimator
 
 host_name = '192.168.1.115'
 mocap_system_type = 'vicon'
 
-uri = uri_helper.uri_from_env(default='radio://0/80/2M/E7E7E7E703')
+uri = 'radio://0/80/2M/E7E7E7E703'
 rigid_body_name = 'cf_mocap_1'
 
 cflib.crtp.init_drivers()
