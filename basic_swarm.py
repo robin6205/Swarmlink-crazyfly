@@ -10,8 +10,8 @@ from cflib.utils.reset_estimator import reset_estimator
 from cflib.crazyflie.swarm import CachedCfFactory
 from cflib.crazyflie.swarm import Swarm
 
-host_name = '192.168.1.115'
 mocap_system_type = 'vicon'
+host_name = '192.168.1.115'
 
 URI1 = 'radio://0/80/2M/E7E7E7E703'
 URI2 = 'radio://0/80/2M/E7E7E7E705'
