@@ -11,7 +11,7 @@ from cflib.utils.reset_estimator import reset_estimator
 mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 
-uri = 'radio://0/80/2M/E7E7E7E703'
+uri = 'radio://0/80/2M/E7E7E7E706'
 rigid_body_name = 'cf_mocap_1'
 
 cflib.crtp.init_drivers()
@@ -48,7 +48,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     yaw_rates = np.concatenate((np.arange(0, max_yaw_rate, delta_yaw), np.array([max_yaw_rate]*50), np.arange(max_yaw_rate, 0, -delta_yaw)))
     for yaw_rate in yaw_rates:
         cf.commander.send_hover_setpoint(0.0, 0.0, yaw_rate, 1.0)
-        print(f'Spinning at {yaw_rates} deg/s')
+        print(f'Spinning at {yaw_rate} deg/s')
         time.sleep(0.1)
 
     # Land

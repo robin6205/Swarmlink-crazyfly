@@ -1,21 +1,27 @@
 import time
 import numpy as np
+import keyboard
 
 from mocap_thread import MocapThread
 
 import cflib.crtp
+from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 from cflib.utils.reset_estimator import reset_estimator
 
 from cflib.crazyflie.swarm import CachedCfFactory
 from cflib.crazyflie.swarm import Swarm
 
+# Suppress warning from keyboard module
+import warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+
 mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 
-LEADER = 'radio://0/80/2M/E7E7E7E703'
-FOLLOWER1 = 'radio://0/80/2M/E7E7E7E704'
-FOLLOWER2 = 'radio://0/80/2M/E7E7E7E705'
+LEADER    = 'radio://0/80/2M/E7E7E7E704'
+FOLLOWER1 = 'radio://0/80/2M/E7E7E7E705'
+FOLLOWER2 = 'radio://0/80/2M/E7E7E7E706'
 
 uris = {
     LEADER,
@@ -24,14 +30,20 @@ uris = {
 }
 
 mocap_threads = {
-    LEADER:    [MocapThread(mocap_system_type, host_name, 'cf_mocap_1')],
-    FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf_mocap_2')],
-    FOLLOWER2: [MocapThread(mocap_system_type, host_name, 'cf_mocap_3')],
+    LEADER:    [MocapThread(mocap_system_type, host_name, 'cf04')],
+    FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf05')],
+    FOLLOWER2: [MocapThread(mocap_system_type, host_name, 'cf06')],
+}
+
+init_args = { # ctrlLee2.node, ctrlLee2.parent
+    LEADER:    [0, 0],
+    FOLLOWER1: [1, 0],
+    FOLLOWER2: [2, 1],
 }
 
 cflib.crtp.init_drivers()
 
-def init(scf: SyncCrazyflie):
+def init(scf: SyncCrazyflie, node: int, parent: int):
     cf = scf.cf
 
     # Set parameters
@@ -39,7 +51,10 @@ def init(scf: SyncCrazyflie):
     cf.param.set_value('locSrv.extQuatStdDev', 0.05)
     
     cf.param.set_value('stabilizer.estimator', '2')
-    cf.param.set_value('stabilizer.controller', '2') # 1: PID, 2: Mellinger, 5: Lee
+    cf.param.set_value('stabilizer.controller', '6')
+
+    cf.param.set_value('ctrlLee2.node', node)
+    cf.param.set_value('ctrlLee2.parent', parent)
 
     reset_estimator(cf)
 
@@ -47,35 +62,45 @@ def init(scf: SyncCrazyflie):
     cf.platform.send_arming_request(True)
     time.sleep(1)
 
-def leader(scf: SyncCrazyflie):
-    cf = scf.cf
-    
-    # Take off
-    cf.high_level_commander.takeoff(1.0, 2.5)
+with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
+    # Start sending mocap data to the Crazyflies
+    swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
+
+    swarm.parallel_safe(init, args_dict=init_args)
+
+    leader: Crazyflie = swarm._cfs[LEADER].cf
+
+    # Leader take off
+    leader.high_level_commander.takeoff(1.0, 2.5)
     print('Taking off...')
     time.sleep(3)
 
-    # Hold position
-    cf.high_level_commander.go_to(0.0, 0.0, 1.0, 0.0, 2.5)
+    # Leader hold position
+    leader.high_level_commander.go_to(0.0, 0.0, 1.0, 0.0, 2.5)
     print('Holding position...')
-    time.sleep(3)
 
-    # Land
-    cf.commander.send_notify_setpoint_stop()
-    cf.high_level_commander.land(0.0, 2.0)
-    print('Landing...')
-    time.sleep(3)
+    while True:
+        key = keyboard.read_key()
+        
+        # Change trajectory
+        if key in ['0', '1', '2', '3', '4', '5']:
+            swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', int(key)))
+            print(f'\nSetting trajectory to {key}')
+        
+        # Soft landing
+        if key == 'l':
+            leader.high_level_commander.land(0.0, 2.0)
+            print('\nLanding...')
+            time.sleep(3)
+            break
+        
+        # Kill immediately
+        if key == 'space':
+            print('\nKILL THEM ALL')
+            break
+    
+    # Emergency stop all (only way to kill the followers)
+    swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop())
 
-    # Turn off motors
-    cf.high_level_commander.stop()
-
-if __name__ == '__main__':
-    with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
-        # Start sending mocap data to the Crazyflies
-        swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
-
-        swarm.parallel_safe(init)
-        leader(swarm._cfs[LEADER])
-
-    for mocap_thread in mocap_threads.values():
-        mocap_thread[0].close()
+for mocap_thread in mocap_threads.values():
+    mocap_thread[0].close()
