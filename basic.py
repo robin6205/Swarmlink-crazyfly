@@ -45,7 +45,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     # Land
     cf.high_level_commander.land(0.0, 2.0)
     print('Landing...')
-    time.sleep(2)
+    time.sleep(3)
 
     # Turn off motors
     cf.high_level_commander.stop()

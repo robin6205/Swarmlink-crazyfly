@@ -25,3 +25,4 @@ class MocapThread(Thread):
                 for name, obj in mc.rigidBodies.items():
                     if name == self.body_name:
                         self.cf.extpos.send_extpose(obj.position[0], obj.position[1], obj.position[2], obj.rotation.x, obj.rotation.y, obj.rotation.z, obj.rotation.w)
+                        # self.cf.extpos.send_extpos(obj.position[0], obj.position[1], obj.position[2])

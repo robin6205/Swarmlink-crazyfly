@@ -1,6 +1,7 @@
 import time
 import numpy as np
 import keyboard
+import csv
 
 from mocap_thread import MocapThread
 
@@ -11,6 +12,8 @@ from cflib.utils.reset_estimator import reset_estimator
 
 from cflib.crazyflie.swarm import CachedCfFactory
 from cflib.crazyflie.swarm import Swarm
+
+from cflib.crazyflie.log import LogConfig
 
 # Suppress warning from keyboard module
 import warnings
@@ -56,6 +59,8 @@ def init(scf: SyncCrazyflie, node: int, parent: int):
     cf.param.set_value('ctrlLee2.node', node)
     cf.param.set_value('ctrlLee2.parent', parent)
 
+    cf.param.set_value('ctrlLee2.m', 0.04)
+
     reset_estimator(cf)
 
     # Arm the Crazyflie
@@ -66,41 +71,62 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Start sending mocap data to the Crazyflies
     swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
 
+    # Initialize all Crazyflies
     swarm.parallel_safe(init, args_dict=init_args)
+
+    # Initialize logger
+    file = open('log.csv', 'w', newline='')
+    writer = csv.writer(file)
+    writer.writerow(['timestamp', 'length'])
+
+    logconf = LogConfig('Length', 100)
+    logconf.add_variable('ctrlLee2.l', 'float')
+    swarm._cfs[FOLLOWER1].cf.log.add_config(logconf)
+    logconf.data_received_cb.add_callback(lambda timestamp, data, logconf: writer.writerow([timestamp, data['ctrlLee2.l']]))
+    logconf.start()
 
     leader: Crazyflie = swarm._cfs[LEADER].cf
 
     # Leader take off
-    leader.high_level_commander.takeoff(1.0, 2.5)
+    leader.high_level_commander.takeoff(2.0, 3.0)
     print('Taking off...')
-    time.sleep(3)
-
-    # Leader hold position
-    leader.high_level_commander.go_to(0.0, 0.0, 1.0, 0.0, 2.5)
-    print('Holding position...')
 
     while True:
         key = keyboard.read_key()
         
+        # Move leader
+        if key == 'up':
+            leader.high_level_commander.go_to(0.0, 0.5, 0.0, 0.0, 2.0, relative=True)
+        elif key == 'down':
+            leader.high_level_commander.go_to(0.0, -0.5, 0.0, 0.0, 2.0, relative=True)
+        elif key == 'left':
+            leader.high_level_commander.go_to(-0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
+        elif key == 'right':
+            leader.high_level_commander.go_to(0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
+        
         # Change trajectory
         if key in ['0', '1', '2', '3', '4', '5']:
             swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', int(key)))
-            print(f'\nSetting trajectory to {key}')
+            # print(f'\nSetting trajectory to {key}')
         
         # Soft landing
         if key == 'l':
-            leader.high_level_commander.land(0.0, 2.0)
-            print('\nLanding...')
+            leader.high_level_commander.land(1.0, 2.0)
+            # print('\nLanding...')
             time.sleep(3)
             break
         
         # Kill immediately
         if key == 'space':
-            print('\nKILL THEM ALL')
+            # print('\nKILL THEM ALL')
             break
-    
+    print()
+
     # Emergency stop all (only way to kill the followers)
     swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop())
+
+    logconf.stop()
+    file.close()
 
 for mocap_thread in mocap_threads.values():
     mocap_thread[0].close()
