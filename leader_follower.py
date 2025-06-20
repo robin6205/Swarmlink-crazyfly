@@ -1,5 +1,4 @@
 import time
-import numpy as np
 import keyboard
 import csv
 
@@ -22,8 +21,8 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 
-LEADER    = 'radio://0/80/2M/E7E7E7E704'
-FOLLOWER1 = 'radio://0/80/2M/E7E7E7E705'
+LEADER    = 'radio://0/80/2M/E7E7E7E701'
+FOLLOWER1 = 'radio://0/80/2M/E7E7E7E704'
 FOLLOWER2 = 'radio://0/80/2M/E7E7E7E706'
 
 uris = {
@@ -33,8 +32,8 @@ uris = {
 }
 
 mocap_threads = {
-    LEADER:    [MocapThread(mocap_system_type, host_name, 'cf04')],
-    FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf05')],
+    LEADER:    [MocapThread(mocap_system_type, host_name, 'cf01')],
+    FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf04')],
     FOLLOWER2: [MocapThread(mocap_system_type, host_name, 'cf06')],
 }
 
@@ -50,8 +49,8 @@ def init(scf: SyncCrazyflie, node: int, parent: int):
     cf = scf.cf
 
     # Set parameters
-    cf.param.set_value('locSrv.extPosStdDev', 0.001)
-    cf.param.set_value('locSrv.extQuatStdDev', 0.05)
+    # cf.param.set_value('locSrv.extPosStdDev', 0.001)
+    # cf.param.set_value('locSrv.extQuatStdDev', 0.05)
     
     cf.param.set_value('stabilizer.estimator', '2')
     cf.param.set_value('stabilizer.controller', '6')
@@ -59,7 +58,14 @@ def init(scf: SyncCrazyflie, node: int, parent: int):
     cf.param.set_value('ctrlLee2.node', node)
     cf.param.set_value('ctrlLee2.parent', parent)
 
-    cf.param.set_value('ctrlLee2.m', 0.04)
+    cf.param.set_value('ctrlLee2.kx_lf', 10.0)
+    cf.param.set_value('ctrlLee2.kv_lf', 10.0)
+    cf.param.set_value('ctrlLee2.ki_lf', 4.0)
+
+    cf.param.set_value('ctrlLee2.kR_geo', 5.0)
+    cf.param.set_value('ctrlLee2.kv_geo', 5.0)
+
+    cf.param.set_value('ctrlLee2.disable_props', 1)
 
     reset_estimator(cf)
 
@@ -74,16 +80,22 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Initialize all Crazyflies
     swarm.parallel_safe(init, args_dict=init_args)
 
-    # Initialize logger
-    file = open('log.csv', 'w', newline='')
-    writer = csv.writer(file)
-    writer.writerow(['timestamp', 'length'])
+    # Initialize loggers
+    file = dict()
+    writer = dict()
+    logconf = dict()
 
-    logconf = LogConfig('Length', 100)
-    logconf.add_variable('ctrlLee2.l', 'float')
-    swarm._cfs[FOLLOWER1].cf.log.add_config(logconf)
-    logconf.data_received_cb.add_callback(lambda timestamp, data, logconf: writer.writerow([timestamp, data['ctrlLee2.l']]))
-    logconf.start()
+    for uri in uris:
+        file[uri] = open(f'log{uri[-2:]}.csv', 'w', newline='')
+        writer[uri] = csv.writer(file[uri])
+        writer[uri].writerow(['time', 'eR_geo'])
+        
+        logconf[uri] = LogConfig('', 100)
+        logconf[uri].add_variable('ctrlLee2.t', 'float')
+        logconf[uri].add_variable('ctrlLee2.eR_geo', 'float')
+        swarm._cfs[uri].cf.log.add_config(logconf[uri])
+        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo']]))
+        logconf[uri].start()
 
     leader: Crazyflie = swarm._cfs[LEADER].cf
 
@@ -125,8 +137,10 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Emergency stop all (only way to kill the followers)
     swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop())
 
-    logconf.stop()
-    file.close()
+    for uri in uris:
+        logconf[uri].stop()
+        time.sleep(0.1)
+        file[uri].close()
 
 for mocap_thread in mocap_threads.values():
     mocap_thread[0].close()
