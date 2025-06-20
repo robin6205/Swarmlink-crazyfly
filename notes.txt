@@ -1,9 +1,0 @@
-Crazyflie w/ mocap deck: 31.0 g
-Necessary hardware: 1.6 g
-
-Old bar: 4.3 g
-New bar: 16.0 g
-
-This is better than if the drones were disconnected because it ensures that each is a fixed distance away, no matter how you control a swarm there will usually be some steady state error.
-
-0.69/1.11
