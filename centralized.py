@@ -1,0 +1,153 @@
+import time
+import keyboard
+import csv
+import numpy as np
+
+from mocap_thread import MocapThread
+
+import cflib.crtp
+from cflib.crazyflie import Crazyflie
+from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
+from cflib.utils.reset_estimator import reset_estimator
+
+from cflib.crazyflie.swarm import CachedCfFactory
+from cflib.crazyflie.swarm import Swarm
+
+from cflib.crazyflie.log import LogConfig
+
+# Suppress warning from keyboard module
+import warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+
+mocap_system_type = 'vicon'
+host_name = '192.168.1.115'
+
+LEADER    = 'radio://0/80/2M/E7E7E7E701'
+FOLLOWER1 = 'radio://0/80/2M/E7E7E7E704'
+FOLLOWER2 = 'radio://0/80/2M/E7E7E7E706'
+
+uris = {
+    LEADER,
+    FOLLOWER1,
+    FOLLOWER2,
+}
+
+mocap_threads = {
+    LEADER:    [MocapThread(mocap_system_type, host_name, 'cf01')],
+    FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf04')],
+    FOLLOWER2: [MocapThread(mocap_system_type, host_name, 'cf06')],
+}
+
+init_args = { # ctrlLee2.node, ctrlLee2.parent
+    LEADER:    [0, 0],
+    FOLLOWER1: [1, 0],
+    FOLLOWER2: [2, 1],
+}
+
+cflib.crtp.init_drivers()
+
+def init(scf: SyncCrazyflie, node: int, parent: int):
+    cf = scf.cf
+
+    # Set parameters
+    # cf.param.set_value('locSrv.extPosStdDev', 0.001)
+    # cf.param.set_value('locSrv.extQuatStdDev', 0.05)
+    
+    cf.param.set_value('stabilizer.estimator', '2')
+    cf.param.set_value('stabilizer.controller', '6')
+
+    cf.param.set_value('ctrlLee2.node', node)
+    cf.param.set_value('ctrlLee2.parent', parent)
+
+    cf.param.set_value('ctrlLee2.kx_rob', 5.0)
+    cf.param.set_value('ctrlLee2.kv_rob', 5.0)
+    cf.param.set_value('ctrlLee2.ki_rob', 2.0)
+
+    cf.param.set_value('ctrlLee2.kR_geo', 5.0)
+    cf.param.set_value('ctrlLee2.kv_geo', 5.0)
+
+    cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * 0.25)
+    cf.param.set_value('ctrlLee2.flap_amp', np.pi/8)
+    cf.param.set_value('ctrlLee2.flap_phase', -0.2)
+
+    cf.param.set_value('ctrlLee2.disable_props', 0)
+
+    reset_estimator(cf)
+
+    # Arm the Crazyflie
+    cf.platform.send_arming_request(True)
+    time.sleep(1)
+
+with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
+    # Start sending mocap data to the Crazyflies
+    swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
+
+    # Initialize all Crazyflies
+    swarm.parallel_safe(init, args_dict=init_args)
+
+    # Initialize loggers
+    file = dict()
+    writer = dict()
+    logconf = dict()
+
+    for uri in uris:
+        file[uri] = open(f'log{uri[-2:]}.csv', 'w', newline='')
+        writer[uri] = csv.writer(file[uri])
+        writer[uri].writerow(['time', 'eR', 'ev1', 'ev2'])
+        
+        logconf[uri] = LogConfig('', 100)
+        logconf[uri].add_variable('ctrlLee2.t', 'float')
+        logconf[uri].add_variable('ctrlLee2.eR_geo', 'float')
+        logconf[uri].add_variable('ctrlLee2.ev1_geo', 'float')
+        logconf[uri].add_variable('ctrlLee2.ev2_geo', 'float')
+        swarm._cfs[uri].cf.log.add_config(logconf[uri])
+        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo'], data['ctrlLee2.ev1_geo'], data['ctrlLee2.ev2_geo']]))
+        logconf[uri].start()
+
+    leader: Crazyflie = swarm._cfs[LEADER].cf
+
+    # Leader take off
+    leader.high_level_commander.takeoff(2.0, 3.0)
+    print('Taking off...')
+
+    while True:
+        key = keyboard.read_key()
+        
+        # Move leader
+        if key == 'up':
+            leader.high_level_commander.go_to(0.0, 0.5, 0.0, 0.0, 2.0, relative=True)
+        elif key == 'down':
+            leader.high_level_commander.go_to(0.0, -0.5, 0.0, 0.0, 2.0, relative=True)
+        elif key == 'left':
+            leader.high_level_commander.go_to(-0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
+        elif key == 'right':
+            leader.high_level_commander.go_to(0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
+        
+        # Change trajectory
+        if key in ['0', '1', '2', '3', '4', '5']:
+            swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', int(key)))
+            # print(f'\nSetting trajectory to {key}')
+        
+        # Soft landing
+        if key == 'l':
+            leader.high_level_commander.land(1.0, 2.0)
+            # print('\nLanding...')
+            time.sleep(3)
+            break
+        
+        # Kill immediately
+        if key == 'space':
+            # print('\nKILL THEM ALL')
+            break
+    print()
+
+    # Emergency stop all (only way to kill the followers)
+    swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop())
+
+    for uri in uris:
+        logconf[uri].stop()
+        time.sleep(0.1)
+        file[uri].close()
+
+for mocap_thread in mocap_threads.values():
+    mocap_thread[0].close()

@@ -1,6 +1,7 @@
 import time
 import keyboard
 import csv
+import numpy as np
 
 from mocap_thread import MocapThread
 
@@ -58,14 +59,18 @@ def init(scf: SyncCrazyflie, node: int, parent: int):
     cf.param.set_value('ctrlLee2.node', node)
     cf.param.set_value('ctrlLee2.parent', parent)
 
-    cf.param.set_value('ctrlLee2.kx_lf', 10.0)
-    cf.param.set_value('ctrlLee2.kv_lf', 10.0)
-    cf.param.set_value('ctrlLee2.ki_lf', 4.0)
+    cf.param.set_value('ctrlLee2.kx_rob', 5.0)
+    cf.param.set_value('ctrlLee2.kv_rob', 5.0)
+    cf.param.set_value('ctrlLee2.ki_rob', 2.0)
 
     cf.param.set_value('ctrlLee2.kR_geo', 5.0)
     cf.param.set_value('ctrlLee2.kv_geo', 5.0)
 
-    cf.param.set_value('ctrlLee2.disable_props', 1)
+    cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * 0.25)
+    cf.param.set_value('ctrlLee2.flap_amp', np.pi/8)
+    cf.param.set_value('ctrlLee2.flap_phase', -0.2)
+
+    cf.param.set_value('ctrlLee2.disable_props', 0)
 
     reset_estimator(cf)
 
@@ -88,13 +93,15 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     for uri in uris:
         file[uri] = open(f'log{uri[-2:]}.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
-        writer[uri].writerow(['time', 'eR_geo'])
+        writer[uri].writerow(['time', 'eR', 'ev1', 'ev2'])
         
         logconf[uri] = LogConfig('', 100)
         logconf[uri].add_variable('ctrlLee2.t', 'float')
         logconf[uri].add_variable('ctrlLee2.eR_geo', 'float')
+        logconf[uri].add_variable('ctrlLee2.ev1_geo', 'float')
+        logconf[uri].add_variable('ctrlLee2.ev2_geo', 'float')
         swarm._cfs[uri].cf.log.add_config(logconf[uri])
-        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo']]))
+        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo'], data['ctrlLee2.ev1_geo'], data['ctrlLee2.ev2_geo']]))
         logconf[uri].start()
 
     leader: Crazyflie = swarm._cfs[LEADER].cf
