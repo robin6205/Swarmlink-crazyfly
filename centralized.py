@@ -40,8 +40,8 @@ mocap_threads = {
 
 init_args = { # ctrlLee2.node, ctrlLee2.parent
     LEADER:    [0, 0],
-    FOLLOWER1: [1, 0],
-    FOLLOWER2: [2, 1],
+    FOLLOWER1: [0, 0],
+    FOLLOWER2: [0, 0],
 }
 
 cflib.crtp.init_drivers()
@@ -91,7 +91,7 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     logconf = dict()
 
     for uri in uris:
-        file[uri] = open(f'log{uri[-2:]}.csv', 'w', newline='')
+        file[uri] = open(f'log{uri[-2:]}_cent.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
         writer[uri].writerow(['time', 'eR', 'ev1', 'ev2'])
         
@@ -104,10 +104,8 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo'], data['ctrlLee2.ev1_geo'], data['ctrlLee2.ev2_geo']]))
         logconf[uri].start()
 
-    leader: Crazyflie = swarm._cfs[LEADER].cf
-
-    # Leader take off
-    leader.high_level_commander.takeoff(2.0, 3.0)
+    # All take off
+    swarm.parallel_safe(lambda scf: scf.cf.high_level_commander.takeoff(2.0, 3.0))
     print('Taking off...')
 
     while True:
@@ -115,13 +113,13 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         
         # Move leader
         if key == 'up':
-            leader.high_level_commander.go_to(0.0, 0.5, 0.0, 0.0, 2.0, relative=True)
+            swarm.parallel_safe(lambda scf: scf.cf.high_level_commander.go_to(0.0, 0.5, 0.0, 0.0, 2.0, relative=True))
         elif key == 'down':
-            leader.high_level_commander.go_to(0.0, -0.5, 0.0, 0.0, 2.0, relative=True)
+            swarm.parallel_safe(lambda scf: scf.cf.high_level_commander.go_to(0.0, -0.5, 0.0, 0.0, 2.0, relative=True))
         elif key == 'left':
-            leader.high_level_commander.go_to(-0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
+            swarm.parallel_safe(lambda scf: scf.cf.high_level_commander.go_to(-0.5, 0.0, 0.0, 0.0, 2.0, relative=True))
         elif key == 'right':
-            leader.high_level_commander.go_to(0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
+            swarm.parallel_safe(lambda scf: scf.cf.high_level_commander.go_to(0.5, 0.0, 0.0, 0.0, 2.0, relative=True))
         
         # Change trajectory
         if key in ['0', '1', '2', '3', '4', '5']:
@@ -130,7 +128,7 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         
         # Soft landing
         if key == 'l':
-            leader.high_level_commander.land(1.0, 2.0)
+            swarm.parallel_safe(lambda scf: scf.cf.high_level_commander.land(1.0, 2.0))
             # print('\nLanding...')
             time.sleep(3)
             break
