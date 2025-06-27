@@ -25,11 +25,8 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     mocap_thread.cf = cf
 
     # Set parameters
-    cf.param.set_value('locSrv.extPosStdDev', 0.001)
-    cf.param.set_value('locSrv.extQuatStdDev', 0.05)
-    
     cf.param.set_value('stabilizer.estimator', '2')
-    cf.param.set_value('stabilizer.controller', '6') # 1: PID, 2: Mellinger, 5: Lee, 6: Lee2
+    cf.param.set_value('stabilizer.controller', '2') # 1: PID, 2: Mellinger, 5: Lee, 6: Lee2
 
     reset_estimator(cf)
 
@@ -38,12 +35,12 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     time.sleep(1)
 
     # Take off
-    cf.high_level_commander.takeoff(1.0, 2.0)
+    cf.high_level_commander.takeoff(2.0, 2.0)
     print('Taking off...')
     time.sleep(3)
 
     # Land
-    cf.high_level_commander.land(0.0, 2.0)
+    cf.high_level_commander.land(0.8, 2.0)
     print('Landing...')
     time.sleep(3)
 
