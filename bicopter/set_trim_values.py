@@ -51,12 +51,12 @@ Instructions:
         print_trims()
     def right_pressed(event):
         global right_servo_trim
-        right_servo_trim += 1
+        right_servo_trim -= 1
         cf.param.set_value('bideck.right_servo_trim', str(right_servo_trim))
         print_trims()
     def left_pressed(event):
         global right_servo_trim
-        right_servo_trim -= 1
+        right_servo_trim += 1
         cf.param.set_value('bideck.right_servo_trim', str(right_servo_trim))
         print_trims()
    
