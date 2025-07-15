@@ -44,6 +44,8 @@ init_args = { # ctrlLee2.node, ctrlLee2.parent
     FOLLOWER2: [2, 1],
 }
 
+flap_freq = 0.25 # Hz
+
 cflib.crtp.init_drivers()
 
 def init(scf: SyncCrazyflie, node: int, parent: int):
@@ -66,7 +68,7 @@ def init(scf: SyncCrazyflie, node: int, parent: int):
     cf.param.set_value('ctrlLee2.kR_geo', 5.0)
     cf.param.set_value('ctrlLee2.kv_geo', 5.0)
 
-    cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * 0.25)
+    cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * flap_freq)
     cf.param.set_value('ctrlLee2.flap_amp', np.pi/8)
     cf.param.set_value('ctrlLee2.flap_phase', -0.2)
 
@@ -127,7 +129,15 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         if key in ['0', '1', '2', '3', '4', '5']:
             swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', int(key)))
             # print(f'\nSetting trajectory to {key}')
-        
+
+        # Change flapping frequency
+        if key == 'f':
+            flap_freq += 0.125
+            swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * flap_freq))
+        elif key == 's':
+            flap_freq -= 0.125
+            swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * flap_freq))
+
         # Soft landing
         if key == 'l':
             leader.high_level_commander.land(1.0, 2.0)

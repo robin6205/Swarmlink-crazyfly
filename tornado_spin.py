@@ -29,7 +29,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
 
     # Set parameters
     cf.param.set_value('stabilizer.estimator', '2')
-    cf.param.set_value('stabilizer.controller', '2') # 1: PID, 2: Mellinger, 5: Lee
+    cf.param.set_value('stabilizer.controller', '5') # 1: PID, 2: Mellinger, 5: Lee
 
     reset_estimator(cf)
 
@@ -52,6 +52,10 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     logconf.start()
 
     # Take off
+    cf.commander.send_zdistance_setpoint(0.0, 0.0, 0.0, 0.0)
+    time.sleep(0.1)
+    cf.commander.send_notify_setpoint_stop()
+    time.sleep(0.1)
     cf.high_level_commander.takeoff(1.5, 2.0)
     print('Taking off...')
     time.sleep(3)
@@ -62,12 +66,14 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     yaw_rates = np.concatenate((np.arange(0, max_yaw_rate, delta_yaw), np.array([max_yaw_rate]*50), np.arange(max_yaw_rate, 0, -delta_yaw)))
     for yaw_rate in yaw_rates:
         cf.commander.send_hover_setpoint(0.0, 0.0, yaw_rate, 1.5)
+        # cf.commander.send_zdistance_setpoint(0.0, 0.0, yaw_rate, 1.5)
         print(f'Spinning at {yaw_rate} deg/s')
         time.sleep(0.1)
 
     # Land
     cf.commander.send_notify_setpoint_stop()
-    cf.high_level_commander.land(1.5, 2.0)
+    time.sleep(0.1)
+    cf.high_level_commander.land(0.9, 2.0)
     print('Landing...')
     time.sleep(2)
 
