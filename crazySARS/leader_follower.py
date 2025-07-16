@@ -93,17 +93,18 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     logconf = dict()
 
     for uri in uris:
-        file[uri] = open(f'log{uri[-2:]}.csv', 'w', newline='')
+        file[uri] = open(f'crazySARS/log{uri[-2:]}.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
-        writer[uri].writerow(['time', 'eR', 'ev1', 'ev2'])
+        writer[uri].writerow(['time', 'eR', 'ev1', 'ev2', 'ei'])
         
         logconf[uri] = LogConfig('', 100)
         logconf[uri].add_variable('ctrlLee2.t', 'float')
         logconf[uri].add_variable('ctrlLee2.eR_geo', 'float')
         logconf[uri].add_variable('ctrlLee2.ev1_geo', 'float')
         logconf[uri].add_variable('ctrlLee2.ev2_geo', 'float')
+        logconf[uri].add_variable('ctrlLee2.ei_geo', 'float')
         swarm._cfs[uri].cf.log.add_config(logconf[uri])
-        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo'], data['ctrlLee2.ev1_geo'], data['ctrlLee2.ev2_geo']]))
+        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo'], data['ctrlLee2.ev1_geo'], data['ctrlLee2.ev2_geo'], data['ctrlLee2.ei_geo']]))
         logconf[uri].start()
 
     leader: Crazyflie = swarm._cfs[LEADER].cf
