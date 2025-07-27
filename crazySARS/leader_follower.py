@@ -2,7 +2,9 @@ import time
 import keyboard
 import csv
 import numpy as np
+import sys
 
+sys.path.append('/home/jonat/crazyflie_scripts_cflib')
 from mocap_thread import MocapThread
 
 import cflib.crtp
@@ -25,23 +27,31 @@ host_name = '192.168.1.115'
 LEADER    = 'radio://0/80/2M/E7E7E7E701'
 FOLLOWER1 = 'radio://0/80/2M/E7E7E7E704'
 FOLLOWER2 = 'radio://0/80/2M/E7E7E7E706'
+# FOLLOWER3 = 'radio://0/80/2M/E7E7E7E703'
+# FOLLOWER4 = 'radio://0/80/2M/E7E7E7E702'
 
 uris = {
     LEADER,
     FOLLOWER1,
     FOLLOWER2,
+    # FOLLOWER3,
+    # FOLLOWER4,
 }
 
 mocap_threads = {
     LEADER:    [MocapThread(mocap_system_type, host_name, 'cf01')],
     FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf04')],
     FOLLOWER2: [MocapThread(mocap_system_type, host_name, 'cf06')],
+    # FOLLOWER3: [MocapThread(mocap_system_type, host_name, 'cf05')],
+    # FOLLOWER4: [MocapThread(mocap_system_type, host_name, 'cf02')],
 }
 
 init_args = { # ctrlLee2.node, ctrlLee2.parent
     LEADER:    [0, 0],
     FOLLOWER1: [1, 0],
     FOLLOWER2: [2, 1],
+    # FOLLOWER3: [3, 0],
+    # FOLLOWER4: [4, 3],
 }
 
 flap_freq = 0.25 # Hz
@@ -95,16 +105,15 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     for uri in uris:
         file[uri] = open(f'crazySARS/log{uri[-2:]}.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
-        writer[uri].writerow(['time', 'eR', 'ev1', 'ev2', 'ei'])
-        
+        writer[uri].writerow(['time', 'eR', 'ev1', 'ev2'])
+          
         logconf[uri] = LogConfig('', 100)
         logconf[uri].add_variable('ctrlLee2.t', 'float')
         logconf[uri].add_variable('ctrlLee2.eR_geo', 'float')
         logconf[uri].add_variable('ctrlLee2.ev1_geo', 'float')
         logconf[uri].add_variable('ctrlLee2.ev2_geo', 'float')
-        logconf[uri].add_variable('ctrlLee2.ei_geo', 'float')
         swarm._cfs[uri].cf.log.add_config(logconf[uri])
-        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo'], data['ctrlLee2.ev1_geo'], data['ctrlLee2.ev2_geo'], data['ctrlLee2.ei_geo']]))
+        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo'], data['ctrlLee2.ev1_geo'], data['ctrlLee2.ev2_geo']]))
         logconf[uri].start()
 
     leader: Crazyflie = swarm._cfs[LEADER].cf
@@ -138,6 +147,20 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         elif key == 's':
             flap_freq -= 0.125
             swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * flap_freq))
+        
+        # Adjust follower yaw
+        if key == 'y':
+            while keyboard.is_pressed('y'):
+                time.sleep(0.1)
+            key2 = keyboard.read_key()
+            yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
+            swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw + np.pi/4)
+        elif key == 'u':
+            while keyboard.is_pressed('u'):
+                time.sleep(0.1)
+            key2 = keyboard.read_key()
+            yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
+            swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw - np.pi/4)
 
         # Soft landing
         if key == 'l':
