@@ -5,7 +5,7 @@ import numpy as np
 import sys
 
 sys.path.append('/home/jonat/crazyflie_scripts_cflib')
-from mocap_thread import MocapThread
+from utils.mocap_thread import MocapThread
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie

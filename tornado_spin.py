@@ -2,7 +2,7 @@ import time
 import numpy as np
 import csv
 
-from mocap_thread import MocapThread
+from utils.mocap_thread import MocapThread
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie

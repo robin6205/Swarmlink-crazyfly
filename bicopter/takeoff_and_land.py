@@ -3,7 +3,7 @@ import numpy as np
 
 import sys
 sys.path.append('../')  # Adjust path to import mocap_thread
-from mocap_thread import MocapThread
+from utils.mocap_thread import MocapThread
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie
