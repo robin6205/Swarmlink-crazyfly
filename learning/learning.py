@@ -48,7 +48,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         time.sleep(1)
 
         # Logging
-        file = open(f'hamin.csv', 'w', newline='')
+        file = open(f'learning/log.csv', 'w', newline='')
         writer = csv.writer(file)
         writer.writerow(['timestamp', 'nominal_thrust', 'learned_thrust', 'vbz_plus', 'vbz', 'R33'])
 
