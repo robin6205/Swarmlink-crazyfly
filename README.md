@@ -1,9 +1,9 @@
 ## Crazyflie Scripts
-Contains scripts to control one or more Crazyflies using cflib. To get started, create a virtual environment and install:
+Contains scripts to control one or more Crazyflies using cflib. To get started, create a virtual environment and install the required packages.
 ```
-pip install cflib
-pip install motioncapture
-pip install keyboard
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 To run a script, run:
 ```

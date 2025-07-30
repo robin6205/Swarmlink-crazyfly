@@ -37,6 +37,9 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache=cfclient.config_path + '/cache')) 
 
         # Set mapping from the joystick to setpoints from a built-in configuration
         joystick_reader.set_input_map(device_name, input_map_name)
+
+        print('Ready to fly!')
+
     else:
         print("No joystick devices found. Please connect a joystick and try again.")
         exit()
