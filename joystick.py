@@ -4,7 +4,6 @@ import cflib.crtp
 from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 
-import cfclient
 from cfclient.utils.input import JoystickReader
 
 # Crazyflie URI
@@ -15,7 +14,7 @@ input_map_name = 'xbox360_mode1' # Options: 'PS4_Mode_2', 'Generic_OS_X', 'PS4_M
 
 cflib.crtp.init_drivers()
 
-with SyncCrazyflie(uri, cf=Crazyflie(rw_cache=cfclient.config_path + '/cache')) as scf:
+with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     cf = scf.cf
 
     # Arm the Crazyflie
