@@ -36,7 +36,7 @@ def plot_mocap(df):
     
 def plot_state_estimates(translation_df, angle_df):
     
-    fig, axs = plt.subplots(2, 2, figsize=(10, 10))
+    fig, axs = plt.subplots(2, 2, figsize=(12, 10))
     axs[0][0].plot(translation_df['time'], translation_df['x'], label='x')
     axs[0][0].plot(translation_df['time'], translation_df['y'], label='y')
     axs[0][0].plot(translation_df['time'], translation_df['z'], label='z')
@@ -108,11 +108,18 @@ def plot_lqr_output(lqr_df):
     
 def plot_mocap_vs_state_estimates(mocap_df, translation_df, angle_df):
     
-    fig, axs = plt.subplots(3,2, figsize=(10,10))
+    fig, axs = plt.subplots(3,2, figsize=(12,10))
     axs[0][0].plot(translation_df['time'], translation_df['x'], '-', label='cf_x')
     axs[0][0].plot(mocap_df['time'], mocap_df['x'], '--', label='mocap_x')
     axs[0][0].set_title('Position')
     axs[0][0].set_ylabel('X Position (m)')
+    
+    # calculate the mean of the final 5 seconds
+    last_time = mocap_df['time'].max()
+    mean_mocap_x = mocap_df[mocap_df['time'] > last_time - 5]['x'].mean()
+    print(f'Mean mocap_x (last 5s): {mean_mocap_x}')
+    axs[0][0].axhline(mean_mocap_x, color='black', linestyle='-.', label=f'Mean (last 5s)={mean_mocap_x:.2f}')
+    
     axs[0][0].legend()
     axs[0][0].grid()
     
@@ -141,6 +148,11 @@ def plot_mocap_vs_state_estimates(mocap_df, translation_df, angle_df):
     axs[1][1].plot(mocap_df['time'], mocap_df['pitch'], '--', label='mocap_pitch')
     axs[1][1].set_ylim([-10, 10])
     axs[1][1].set_ylabel('Pitch (deg)')
+    # calculate mean pitch (last 5s)
+    mean_mocap_pitch = mocap_df[mocap_df['time'] > last_time - 5]['pitch'].mean()
+    print(f'Mean mocap_pitch (last 5s): {mean_mocap_pitch}')
+    axs[1][1].axhline(mean_mocap_pitch, color='black', linestyle='-.', label=f'Mean (last 5s)={mean_mocap_pitch:.2f}')
+    
     axs[1][1].legend()
     axs[1][1].grid()
     
@@ -165,19 +177,19 @@ def process_terminal_output(filename):
             left_servo_trim = float(line.split('=')[1])
         elif line.find('right_servo_trim=') != -1:
             right_servo_trim = float(line.split('=')[1])
-        elif line.find('leftMotorMultiplier=') != -1:
-            leftMotorMultiplier = float(line.split('=')[1])
-        elif line.find('rightMotorMultiplier=') != -1:
-            rightMotorMultiplier = float(line.split('=')[1])
+        elif line.find('leftMotorTrim=') != -1:
+            leftMotorTrim = float(line.split('=')[1])
+        elif line.find('rightMotorTrim=') != -1:
+            rightMotorTrim = float(line.split('=')[1])
         elif line.find('Taking off...') != -1:
             takeoff_time_epoch = float(line.split(',')[0])
 
-    return takeoff_time_epoch, (left_servo_trim, right_servo_trim, leftMotorMultiplier, rightMotorMultiplier)
+    return takeoff_time_epoch, (left_servo_trim, right_servo_trim, leftMotorTrim, rightMotorTrim)
 
 # set the prefix to the proper folder
 import argparse
 parser = argparse.ArgumentParser(description='Process trimming meloncopter data.')
-parser.add_argument('--prefix', type=str, default='run_01', help='Folder prefix for the data files')
+parser.add_argument('prefix', type=str, default='run_01', help='Folder prefix for the data files')
 args = parser.parse_args()
 prefix = args.prefix
 takeoff_time_epoch, trimming_params = process_terminal_output(prefix+'/terminal.log')

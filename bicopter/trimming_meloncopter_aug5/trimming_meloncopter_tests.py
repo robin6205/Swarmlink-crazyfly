@@ -3,7 +3,10 @@ import os
 cwd = os.getcwd()
 correct_dir_path = 'crazyflie_scripts_cflib/bicopter/trimming_meloncopter_aug5'
 if not cwd.endswith(correct_dir_path):
-    raise Exception(f'Please run this script from the {correct_dir_path} directory')
+    try:
+        os.chdir(correct_dir_path)
+    except:
+        raise Exception(f'Please run this script from the {correct_dir_path} directory')
 
 
 import time
@@ -86,20 +89,22 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     cf.param.set_value('stabilizer.estimator', '2') # 2: Kalman
     cf.param.set_value('stabilizer.controller', '6') # 1: PID, 2: Mellinger, 5: Lee, 6: Custom
     
-    left_servo_trim = 32  # positive -> plus x axis
-    right_servo_trim = -6 # negative -> plus x axis
+    # Meloncopter: left_servo_trim = 32 + ... (positive -> plus x axis)
+    # Meloncopter: right_servo_trim = 6 + ... (positive -> plus x axis)
+    left_servo_trim = 32 + 16 + 1 + 0 + 0
+    right_servo_trim = 6 + 7 + 2 - 1 - 1
     cf.param.set_value('bideck.left_servo_trim', str(left_servo_trim))
     cf.param.set_value('bideck.right_servo_trim', str(right_servo_trim))
     
-    leftMotorMultiplier = 1.00
-    rightMotorMultiplier = 1.00
-    cf.param.set_value('powerDist.leftMotorMultiplier', str(leftMotorMultiplier))  # meloncopter: left motor
-    cf.param.set_value('powerDist.rightMotorMultiplier', str(rightMotorMultiplier))  # meloncopter: right motor
+    leftMotorTrim = 1.00
+    rightMotorTrim = 1.00
+    cf.param.set_value('powerDist.leftMotorTrim', str(leftMotorTrim))  # meloncopter: left motor
+    cf.param.set_value('powerDist.rightMotorTrim', str(rightMotorTrim))  # meloncopter: right motor
 
     logger.info(f'{left_servo_trim=}')
     logger.info(f'{right_servo_trim=}')
-    logger.info(f'{leftMotorMultiplier=}')
-    logger.info(f'{rightMotorMultiplier=}')
+    logger.info(f'{leftMotorTrim=}')
+    logger.info(f'{rightMotorTrim=}')
     
     reset_estimator(cf)
     
@@ -166,7 +171,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
             right_servo = data['ctrlLQR.rightServo']
             vbat = data['pm.vbat']
             if vbat < 14.8:
-                logging.warning(f'Low battery voltage: {vbat}V')
+                logger.warning(f'Low battery voltage: {vbat}V')
             global lqr_output
             lqr_output.append([epoch_time, timestamp, left_motor, right_motor, left_servo, right_servo, vbat])
 
