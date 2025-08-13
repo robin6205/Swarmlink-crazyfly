@@ -13,9 +13,9 @@ def find_latest_run():
     return run_folders[-1]  # Return the last (highest) one
 
 
-def plot_mocap(df):
+def plot_mocap(df, title=''):
     fig, axs = plt.subplots(3, 1, figsize=(10, 10), sharex=True)
-    
+    fig.suptitle(title)
     axs[0].plot(df['time'], df['x'], '--', label='mocap_x')
     axs[0].plot(df['time'], df['y'], '--', label='mocap_y')
     axs[0].plot(df['time'], df['z'], '--', label='mocap_z')
@@ -45,9 +45,10 @@ def plot_mocap(df):
     # plt.show()
 
     
-def plot_state_estimates(translation_df, angle_df):
+def plot_state_estimates(translation_df, angle_df, title=''):
     
     fig, axs = plt.subplots(2, 2, figsize=(12, 10))
+    fig.suptitle(title)
     axs[0][0].plot(translation_df['time'], translation_df['ctrlLQR.px'], label='x')
     axs[0][0].plot(translation_df['time'], translation_df['ctrlLQR.py'], label='y')
     axs[0][0].plot(translation_df['time'], translation_df['ctrlLQR.pz'], label='z')
@@ -85,9 +86,10 @@ def plot_state_estimates(translation_df, angle_df):
     
     # plt.show()
     
-def plot_lqr_output(lqr_df):
+def plot_lqr_output(lqr_df, title=''):
     
     fig, axs = plt.subplots(3, 1, figsize=(10, 10), sharex=True)
+    fig.suptitle(title)
     axs[0].plot(lqr_df['time'], lqr_df['ctrlLQR.leftMotor'], label='Left Motor')
     axs[0].plot(lqr_df['time'], lqr_df['ctrlLQR.rightMotor'], label='Right Motor')
     axs[0].set_title('Bicopter Motor Outputs')
@@ -110,10 +112,10 @@ def plot_lqr_output(lqr_df):
     axs[2].legend()
     
     # plt.show()
-    
-def plot_mocap_vs_state_estimates(mocap_df, translation_df, angle_df):
-    
+
+def plot_mocap_vs_state_estimates(mocap_df, translation_df, angle_df, title=''):
     fig, axs = plt.subplots(3,2, figsize=(12,10))
+    fig.suptitle(title)
     axs[0][0].plot(translation_df['time'], translation_df['ctrlLQR.px'], '-', label='cf_x')
     axs[0][0].plot(mocap_df['time'], mocap_df['x'], '--', label='mocap_x')
     axs[0][0].set_title('Position')
@@ -179,9 +181,9 @@ def process_terminal_output(filename):
     
     for line in lines:
         if line.find('leftServoTrim =') != -1:
-            leftServoTrim = float(line.split('=')[1])
+            leftServoTrim = int(line.split('=')[1])
         elif line.find('rightServoTrim =') != -1:
-            rightServoTrim = float(line.split('=')[1])
+            rightServoTrim = int(line.split('=')[1])
         elif line.find('leftMotorTrim =') != -1:
             leftMotorTrim = float(line.split('=')[1])
         elif line.find('rightMotorTrim =') != -1:
@@ -230,8 +232,9 @@ translation_df = translation_df[(translation_df['time'] >= 0) & (translation_df[
 angle_df = angle_df[(angle_df['time'] >= 0) & (angle_df['time'] <= t_final)]
 lqr_df = lqr_df[(lqr_df['time'] >= 0) & (lqr_df['time'] <= t_final)]
 
-plot_mocap_vs_state_estimates(mocap_df, translation_df, angle_df)
-plot_state_estimates(translation_df, angle_df)
-plot_lqr_output(lqr_df)
+title = f'{prefix}\nTrimming Params: LST={trimming_params[0]}, RST={trimming_params[1]}, LMT={trimming_params[2]}, RMT={trimming_params[3]}'
+plot_mocap_vs_state_estimates(mocap_df, translation_df, angle_df, title=title)
+plot_state_estimates(translation_df, angle_df, title=title)
+plot_lqr_output(lqr_df, title=title)
 
 plt.show()

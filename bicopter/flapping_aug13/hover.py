@@ -1,8 +1,12 @@
 import sys
-sys.path.append('../') 
+sys.path.append('../../utils') 
 from base_flight import *
 
-def simple_hover(cf, logger):
+def simple_hover(cf, logger, mocap_positions):
+    
+    x, y, z = mocap_positions[-1][1:4]
+    logger.info(f"Initial mocap position: x={x}, y={y}, z={z}")
+    
     arm(cf, logger)
     time.sleep(1)
     
@@ -22,19 +26,19 @@ def simple_hover(cf, logger):
     logger.info('Disabling Flapping Complete.')
     time.sleep(3.0)
     
-    land(cf, logger, 0.88, 1.0)
-    time.sleep(1)
+    go_to(cf, logger, x, y, z+0.2, 0, 3.0)
+    time.sleep(5.0)
     
-    stop(cf, logger)
-    disarm(cf, logger)
+    # disarm and stop will be called in base_flight.py after user function ends
+    # or e_stop will be called if an exception or keyboard interrupt occurs
 
 if __name__ == '__main__':
     
     params = {
         'stabilizer.estimator': '2',
         'stabilizer.controller': '6',
-        'powerDist.leftServoTrim': '85',
-        'powerDist.rightServoTrim': '60',
+        'powerDist.leftServoTrim': '88',
+        'powerDist.rightServoTrim': '63',
         'powerDist.leftMotorTrim': '1.00',
         'powerDist.rightMotorTrim': '1.00',
         'ctrlLQR.flap_hz': '5.0',

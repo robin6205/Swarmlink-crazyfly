@@ -138,7 +138,7 @@ def go_to(cf, logger, x, y, z, yaw, duration):
     time.sleep(duration)
     logger.info(f'Go to ({x}, {y}, {z}) complete.')
     
-def land(cf, logger, target_height, duration, ):
+def land(cf, logger, target_height, duration):
     logger.info('Landing...')
     cf.high_level_commander.land(target_height, duration)
     time.sleep(duration)
