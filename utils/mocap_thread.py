@@ -1,8 +1,9 @@
 from threading import Thread
 import motioncapture
+import time
 
 class MocapThread(Thread):
-    def __init__(self, mocap_system_type, host_name, body_name):
+    def __init__(self, mocap_system_type, host_name, body_name, log_file_name=None):
         Thread.__init__(self)
 
         self.mocap_system_type = mocap_system_type
@@ -11,11 +12,19 @@ class MocapThread(Thread):
 
         self.cf = None
         self._stay_open = True
+        
+        self.log_file_name = log_file_name
+        self.log_array = []
 
         self.start()
 
     def close(self):
         self._stay_open = False
+        if self.log_file_name is not None:
+            with open(self.log_file_name, 'w') as f:
+                f.write('epoch, x, y, z, qx, qy, qz, qw\n')
+                for dataline in self.log_array:
+                    f.write(",".join([str(item) for item in dataline]) + '\n')
 
     def run(self):
         mc = motioncapture.connect(self.mocap_system_type, {'hostname': self.host_name})
@@ -26,3 +35,6 @@ class MocapThread(Thread):
                     if name == self.body_name:
                         self.cf.extpos.send_extpose(obj.position[0], obj.position[1], obj.position[2], obj.rotation.x, obj.rotation.y, obj.rotation.z, obj.rotation.w)
                         # self.cf.extpos.send_extpos(obj.position[0], obj.position[1], obj.position[2])
+                        if self.log_file_name is not None:
+                            self.log_array.append((time.time(), obj.position[0], obj.position[1], obj.position[2], obj.rotation.x, obj.rotation.y, obj.rotation.z, obj.rotation.w))
+                        
