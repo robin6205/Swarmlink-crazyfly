@@ -1,7 +1,7 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 
-df = pd.read_csv('crazySARS/log04.csv')
+df = pd.read_csv('crazySAR/log04.csv')
 
 t = df['time']
 eR = df['eR']

@@ -24,24 +24,24 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 
-LEADER    = 'radio://0/80/2M/E7E7E7E701'
-FOLLOWER1 = 'radio://0/80/2M/E7E7E7E704'
-FOLLOWER2 = 'radio://0/80/2M/E7E7E7E706'
+LEADER    = 'radio://0/80/2M/E7E7E7E702'
+FOLLOWER1 = 'radio://0/80/2M/E7E7E7E703'
+# FOLLOWER2 = 'radio://0/80/2M/E7E7E7E706'
 # FOLLOWER3 = 'radio://0/80/2M/E7E7E7E703'
 # FOLLOWER4 = 'radio://0/80/2M/E7E7E7E702'
 
 uris = {
     LEADER,
     FOLLOWER1,
-    FOLLOWER2,
+    # FOLLOWER2,
     # FOLLOWER3,
     # FOLLOWER4,
 }
 
 mocap_threads = {
-    LEADER:    [MocapThread(mocap_system_type, host_name, 'cf01')],
-    FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf04')],
-    FOLLOWER2: [MocapThread(mocap_system_type, host_name, 'cf06')],
+    LEADER:    [MocapThread(mocap_system_type, host_name, 'cf02')],
+    FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf05')],
+    # FOLLOWER2: [MocapThread(mocap_system_type, host_name, 'cf06')],
     # FOLLOWER3: [MocapThread(mocap_system_type, host_name, 'cf05')],
     # FOLLOWER4: [MocapThread(mocap_system_type, host_name, 'cf02')],
 }
@@ -49,7 +49,7 @@ mocap_threads = {
 init_args = { # ctrlLee2.node, ctrlLee2.parent
     LEADER:    [0, 0],
     FOLLOWER1: [1, 0],
-    FOLLOWER2: [2, 1],
+    # FOLLOWER2: [2, 1],
     # FOLLOWER3: [3, 0],
     # FOLLOWER4: [4, 3],
 }
@@ -103,7 +103,7 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     logconf = dict()
 
     for uri in uris:
-        file[uri] = open(f'crazySARS/log{uri[-2:]}.csv', 'w', newline='')
+        file[uri] = open(f'crazySAR/log{uri[-2:]}.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
         writer[uri].writerow(['time', 'eR', 'ev1', 'ev2'])
           
