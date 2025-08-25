@@ -11,11 +11,11 @@ import cflib.crtp
 from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 from cflib.utils.reset_estimator import reset_estimator
-
 from cflib.crazyflie.swarm import CachedCfFactory
 from cflib.crazyflie.swarm import Swarm
-
 from cflib.crazyflie.log import LogConfig
+
+from cfclient.utils.input import JoystickReader
 
 # Suppress warning from keyboard module
 import warnings
@@ -23,6 +23,7 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
+input_map_name = 'xbox360_mode1'
 
 LEADER    = 'radio://0/80/2M/E7E7E7E702'
 FOLLOWER1 = 'radio://0/80/2M/E7E7E7E703'
@@ -118,22 +119,65 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
 
     leader: Crazyflie = swarm._cfs[LEADER].cf
 
-    # Leader take off
-    leader.high_level_commander.takeoff(2.0, 3.0)
-    print('Taking off...')
+    # Choose automatic or manual control
+    print('Press "a" for automatic control or "m" for manual control:', end=' ', flush=True)
+    control_mode = keyboard.read_key()
+    time.sleep(0.1)
+    print()
+    
+    # Automatic control
+    if control_mode == 'a':
+        # Leader take off
+        leader.high_level_commander.takeoff(2.0, 3.0)
+        print('Taking off...')
+    
+    # Manual control
+    elif control_mode == 'm':
+        # Send a new setpoint to the leader whenever the joystick is moved
+        joystick_reader = JoystickReader()
+        joystick_reader.input_updated.add_callback(leader.commander.send_setpoint)
 
+        # Get list of connected devices
+        devices_list = joystick_reader.available_devices()
+
+        if len(devices_list) > 0:
+            device_name = devices_list[0].name
+
+            # Start getting input data from the device
+            joystick_reader.start_input(device_name)
+
+            # Set mapping from the joystick to setpoints from a built-in configuration
+            joystick_reader.set_input_map(device_name, input_map_name)
+
+            print('Ready to fly!')
+
+        else:
+            print("No joystick devices found. Please connect a joystick and try again.")
+            exit()
+    
+    else:
+        print('Invalid key. Exiting...')
+
+    # In-flight keyboard options
     while True:
         key = keyboard.read_key()
-        
-        # Move leader
-        if key == 'up':
-            leader.high_level_commander.go_to(0.0, 0.5, 0.0, 0.0, 2.0, relative=True)
-        elif key == 'down':
-            leader.high_level_commander.go_to(0.0, -0.5, 0.0, 0.0, 2.0, relative=True)
-        elif key == 'left':
-            leader.high_level_commander.go_to(-0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
-        elif key == 'right':
-            leader.high_level_commander.go_to(0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
+
+        if control_mode == 'a':
+            # Move leader
+            if key == 'up':
+                leader.high_level_commander.go_to(0.0, 0.5, 0.0, 0.0, 2.0, relative=True)
+            elif key == 'down':
+                leader.high_level_commander.go_to(0.0, -0.5, 0.0, 0.0, 2.0, relative=True)
+            elif key == 'left':
+                leader.high_level_commander.go_to(-0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
+            elif key == 'right':
+                leader.high_level_commander.go_to(0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
+            
+            # Soft landing
+            if key == 'l':
+                leader.high_level_commander.land(1.0, 2.0)
+                time.sleep(3)
+                break
         
         # Change trajectory
         if key in ['0', '1', '2', '3', '4', '5']:
@@ -161,17 +205,9 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
             key2 = keyboard.read_key()
             yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
             swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw - np.pi/4)
-
-        # Soft landing
-        if key == 'l':
-            leader.high_level_commander.land(1.0, 2.0)
-            # print('\nLanding...')
-            time.sleep(3)
-            break
         
-        # Kill immediately
+        # Kill all immediately
         if key == 'space':
-            # print('\nKILL THEM ALL')
             break
     print()
 
