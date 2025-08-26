@@ -55,8 +55,6 @@ init_args = { # ctrlLee2.node, ctrlLee2.parent
     # FOLLOWER4: [4, 3],
 }
 
-flap_freq = 0.25 # Hz
-
 cflib.crtp.init_drivers()
 
 def init(scf: SyncCrazyflie, node: int, parent: int):
@@ -79,7 +77,7 @@ def init(scf: SyncCrazyflie, node: int, parent: int):
     cf.param.set_value('ctrlLee2.kR_geo', 5.0)
     cf.param.set_value('ctrlLee2.kv_geo', 5.0)
 
-    cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * flap_freq)
+    cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * 0.25) # 0.25 Hz default
     cf.param.set_value('ctrlLee2.flap_amp', np.pi/8)
     cf.param.set_value('ctrlLee2.flap_phase', -0.2)
 
@@ -158,57 +156,65 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     else:
         print('Invalid key. Exiting...')
 
-    # In-flight keyboard options
-    while True:
-        key = keyboard.read_key()
+    # Initialize in-flight keyboard options
+    if control_mode == 'a':
+        # Move leader with arrow keys
+        keyboard.hook_key('up', lambda e: leader.high_level_commander.go_to(0.0, 0.5, 0.0, 0.0, 2.0, relative=True))
+        keyboard.hook_key('down', lambda e: leader.high_level_commander.go_to(0.0, -0.5, 0.0, 0.0, 2.0, relative=True))
+        keyboard.hook_key('left', lambda e: leader.high_level_commander.go_to(-0.5, 0.0, 0.0, 0.0, 2.0, relative=True))
+        keyboard.hook_key('right', lambda e: leader.high_level_commander.go_to(0.5, 0.0, 0.0, 0.0, 2.0, relative=True))
 
-        if control_mode == 'a':
-            # Move leader
-            if key == 'up':
-                leader.high_level_commander.go_to(0.0, 0.5, 0.0, 0.0, 2.0, relative=True)
-            elif key == 'down':
-                leader.high_level_commander.go_to(0.0, -0.5, 0.0, 0.0, 2.0, relative=True)
-            elif key == 'left':
-                leader.high_level_commander.go_to(-0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
-            elif key == 'right':
-                leader.high_level_commander.go_to(0.5, 0.0, 0.0, 0.0, 2.0, relative=True)
-            
-            # Soft landing
-            if key == 'l':
-                leader.high_level_commander.land(1.0, 2.0)
-                time.sleep(3)
-                break
-        
-        # Change trajectory
-        if key in ['0', '1', '2', '3', '4', '5']:
-            swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', int(key)))
-            # print(f'\nSetting trajectory to {key}')
+        # Soft landing
+        def land_leader(e):
+            leader.high_level_commander.land(1.0, 2.0)
+            time.sleep(3)
+        keyboard.hook_key('l', land_leader)
+    
+    # Change trajectory
+    for key in ['0', '1', '2', '3', '4', '5']:
+        keyboard.hook_key(key, lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', int(key))))
 
-        # Change flapping frequency
-        if key == 'f':
-            flap_freq += 0.125
-            swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * flap_freq))
-        elif key == 's':
-            flap_freq -= 0.125
-            swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * flap_freq))
-        
-        # Adjust follower yaw
-        if key == 'y':
-            while keyboard.is_pressed('y'):
-                time.sleep(0.1)
-            key2 = keyboard.read_key()
-            yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
-            swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw + np.pi/4)
-        elif key == 'u':
-            while keyboard.is_pressed('u'):
-                time.sleep(0.1)
-            key2 = keyboard.read_key()
-            yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
-            swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw - np.pi/4)
-        
-        # Kill all immediately
-        if key == 'space':
-            break
+    # Change flapping frequency
+    def increase_flap_freq(e):
+        flap_freq = float(leader.param.get_value('ctrlLee2.flap_freq'))
+        swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq + 2*np.pi*0.125)) # 0.125 Hz increment
+    keyboard.hook_key('f', increase_flap_freq)
+
+    def decrease_flap_freq(e):
+        flap_freq = float(leader.param.get_value('ctrlLee2.flap_freq'))
+        swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
+    keyboard.hook_key('s', decrease_flap_freq)
+
+    # Adjust follower yaw
+    # def increase_follower_yaw(e, i):
+    #     yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.get_value('ctrlLee2.follower_yaw'))
+    #     swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw + np.pi/4)
+    # for i in range(1, len(uris)):
+    #     keyboard.add_hotkey(f'y, {i}', lambda e: increase_follower_yaw(e, i))
+
+    # def decrease_follower_yaw(e, i):
+    #     yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.get_value('ctrlLee2.follower_yaw'))
+    #     swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw - np.pi/4)
+    # for i in range(1, len(uris)):
+    #     keyboard.add_hotkey(f'u, {i}', lambda e: decrease_follower_yaw(e, i))
+
+    #     # Adjust follower yaw
+    #     if key == 'y':
+    #         while keyboard.is_pressed('y'):
+    #             time.sleep(0.1)
+    #         key2 = keyboard.read_key()
+    #         yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
+    #         swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw + np.pi/4)
+    #     elif key == 'u':
+    #         while keyboard.is_pressed('u'):
+    #             time.sleep(0.1)
+    #         key2 = keyboard.read_key()
+    #         yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
+    #         swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw - np.pi/4)
+
+    keyboard.wait('space')
+    keyboard.unhook_all()
+    time.sleep(0.1)
     print()
 
     # Emergency stop all (only way to kill the followers)
