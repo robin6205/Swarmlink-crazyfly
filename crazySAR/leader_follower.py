@@ -25,8 +25,8 @@ mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 input_map_name = 'xbox360_mode1'
 
-LEADER    = 'radio://0/80/2M/E7E7E7E702'
-FOLLOWER1 = 'radio://0/80/2M/E7E7E7E703'
+LEADER    = 'radio://0/80/2M/E7E7E7E704'
+FOLLOWER1 = 'radio://0/80/2M/E7E7E7E706'
 # FOLLOWER2 = 'radio://0/80/2M/E7E7E7E706'
 # FOLLOWER3 = 'radio://0/80/2M/E7E7E7E703'
 # FOLLOWER4 = 'radio://0/80/2M/E7E7E7E702'
@@ -40,8 +40,8 @@ uris = {
 }
 
 mocap_threads = {
-    LEADER:    [MocapThread(mocap_system_type, host_name, 'cf02')],
-    FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf05')],
+    LEADER:    [MocapThread(mocap_system_type, host_name, 'cf04')],
+    FOLLOWER1: [MocapThread(mocap_system_type, host_name, 'cf06')],
     # FOLLOWER2: [MocapThread(mocap_system_type, host_name, 'cf06')],
     # FOLLOWER3: [MocapThread(mocap_system_type, host_name, 'cf05')],
     # FOLLOWER4: [MocapThread(mocap_system_type, host_name, 'cf02')],
@@ -54,6 +54,8 @@ init_args = { # ctrlLee2.node, ctrlLee2.parent
     # FOLLOWER3: [3, 0],
     # FOLLOWER4: [4, 3],
 }
+
+leader_move_increment = 0.5 # m
 
 cflib.crtp.init_drivers()
 
@@ -104,18 +106,20 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     for uri in uris:
         file[uri] = open(f'crazySAR/log{uri[-2:]}.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
-        writer[uri].writerow(['time', 'eR', 'ev1', 'ev2'])
-          
+        writer[uri].writerow(['time', 'acc.x', 'acc.y', 'acc.z', 'norm'])
+
         logconf[uri] = LogConfig('', 100)
         logconf[uri].add_variable('ctrlLee2.t', 'float')
-        logconf[uri].add_variable('ctrlLee2.eR_geo', 'float')
-        logconf[uri].add_variable('ctrlLee2.ev1_geo', 'float')
-        logconf[uri].add_variable('ctrlLee2.ev2_geo', 'float')
+        logconf[uri].add_variable('acc.x', 'float')
+        logconf[uri].add_variable('acc.y', 'float')
+        logconf[uri].add_variable('acc.z', 'float')
         swarm._cfs[uri].cf.log.add_config(logconf[uri])
-        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo'], data['ctrlLee2.ev1_geo'], data['ctrlLee2.ev2_geo']]))
+        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['acc.x'], data['acc.y'], data['acc.z'], np.linalg.norm([data['acc.x'], data['acc.y'], data['acc.z']])]))
         logconf[uri].start()
 
     leader: Crazyflie = swarm._cfs[LEADER].cf
+
+    swarm._cfs[FOLLOWER1].cf.param.set_value('ctrlLee2.disable_props', 1)
 
     # Choose automatic or manual control
     print('Press "a" for automatic control or "m" for manual control:', end=' ', flush=True)
@@ -126,7 +130,7 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Automatic control
     if control_mode == 'a':
         # Leader take off
-        leader.high_level_commander.takeoff(2.0, 3.0)
+        leader.high_level_commander.takeoff(1.5, 3.0)
         print('Taking off...')
     
     # Manual control
@@ -159,31 +163,54 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Initialize in-flight keyboard options
     if control_mode == 'a':
         # Move leader with arrow keys
-        keyboard.hook_key('up', lambda e: leader.high_level_commander.go_to(0.0, 0.5, 0.0, 0.0, 2.0, relative=True))
-        keyboard.hook_key('down', lambda e: leader.high_level_commander.go_to(0.0, -0.5, 0.0, 0.0, 2.0, relative=True))
-        keyboard.hook_key('left', lambda e: leader.high_level_commander.go_to(-0.5, 0.0, 0.0, 0.0, 2.0, relative=True))
-        keyboard.hook_key('right', lambda e: leader.high_level_commander.go_to(0.5, 0.0, 0.0, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('up', lambda e: leader.high_level_commander.go_to(0.0, leader_move_increment, 0.0, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('down', lambda e: leader.high_level_commander.go_to(0.0, -leader_move_increment, 0.0, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('left', lambda e: leader.high_level_commander.go_to(-leader_move_increment, 0.0, 0.0, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('right', lambda e: leader.high_level_commander.go_to(leader_move_increment, 0.0, 0.0, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('\'', lambda e: leader.high_level_commander.go_to(0.0, 0.0, leader_move_increment, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('/', lambda e: leader.high_level_commander.go_to(0.0, 0.0, -leader_move_increment, 0.0, 2.0, relative=True))
+
+        # Change leader move increment
+        def increase_leader_move_increment(e):
+            global leader_move_increment
+            leader_move_increment *= 2
+            print(leader_move_increment)
+        keyboard.on_press_key('=', increase_leader_move_increment)
+
+        def decrease_leader_move_increment(e):
+            global leader_move_increment
+            leader_move_increment /= 2
+            print(leader_move_increment)
+        keyboard.on_press_key('−', decrease_leader_move_increment)
 
         # Soft landing
         def land_leader(e):
             leader.high_level_commander.land(1.0, 2.0)
             time.sleep(3)
-        keyboard.hook_key('l', land_leader)
+        keyboard.on_press_key('l', land_leader)
     
     # Change trajectory
-    for key in ['0', '1', '2', '3', '4', '5']:
-        keyboard.hook_key(key, lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', int(key))))
+    keyboard.on_press_key('0', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
+    keyboard.on_press_key('1', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
+    keyboard.on_press_key('2', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
     # Change flapping frequency
     def increase_flap_freq(e):
         flap_freq = float(leader.param.get_value('ctrlLee2.flap_freq'))
         swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq + 2*np.pi*0.125)) # 0.125 Hz increment
-    keyboard.hook_key('f', increase_flap_freq)
+    keyboard.on_press_key('f', increase_flap_freq)
 
     def decrease_flap_freq(e):
         flap_freq = float(leader.param.get_value('ctrlLee2.flap_freq'))
         swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
-    keyboard.hook_key('s', decrease_flap_freq)
+    keyboard.on_press_key('s', decrease_flap_freq)
+
+    # Emergency stop certain Crazyflies
+    keyboard.add_hotkey('alt+0', lambda: swarm._cfs[LEADER].cf.loc.send_emergency_stop())
+    keyboard.add_hotkey('alt+1', lambda: swarm._cfs[FOLLOWER1].cf.loc.send_emergency_stop())
+    # keyboard.add_hotkey('alt+2', lambda: swarm._cfs[FOLLOWER2].cf.loc.send_emergency_stop())
+    # keyboard.add_hotkey('alt+3', lambda: swarm._cfs[FOLLOWER3].cf.loc.send_emergency_stop())
+    # keyboard.add_hotkey('alt+4', lambda: swarm._cfs[FOLLOWER4].cf.loc.send_emergency_stop())
 
     # Adjust follower yaw
     # def increase_follower_yaw(e, i):

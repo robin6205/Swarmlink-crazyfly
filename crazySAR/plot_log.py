@@ -1,19 +1,20 @@
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-df = pd.read_csv('crazySAR/log04.csv')
+df = pd.read_csv('crazySAR/log06.csv')
 
 t = df['time']
-eR = df['eR']
-ev1 = df['ev1']
-ev2 = df['ev2']
-# ei = df['ei']
+acc_x = df['acc.x']
+acc_y = df['acc.y']
+acc_z = df['acc.z'] - 1 # Subtract gravity
+norm = np.linalg.norm([acc_x, acc_y, acc_z], axis=0)
 
 plt.figure(figsize=(10, 6))
-plt.plot(t, eR, label='eR', color='blue')
-plt.plot(t, ev1, label='ev1', color='orange')
-plt.plot(t, ev2, label='ev2', color='green')
-# plt.plot(t, ei, label='ei', color='red')
+plt.plot(acc_x, label='acc.x', color='blue')
+plt.plot(acc_y, label='acc.y', color='orange')
+plt.plot(acc_z, label='acc.z', color='green')
+plt.plot(norm, label='norm', color='red')
 plt.xlabel('Time (s)')
 plt.legend()
 plt.show()
