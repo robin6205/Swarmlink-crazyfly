@@ -11,8 +11,7 @@ import cflib.crtp
 from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 from cflib.utils.reset_estimator import reset_estimator
-from cflib.crazyflie.swarm import CachedCfFactory
-from cflib.crazyflie.swarm import Swarm
+from cflib.crazyflie.swarm import CachedCfFactory, Swarm
 from cflib.crazyflie.log import LogConfig
 
 from cfclient.utils.input import JoystickReader
@@ -122,19 +121,21 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     for uri in uris:
         file[uri] = open(f'crazySAR/log{uri[-2:]}.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
-        writer[uri].writerow(['time', 'eR_geo'])
+        writer[uri].writerow(['time', 'ei1', 'ei2', 'ei3'])
 
         logconf[uri] = LogConfig('', 100)
         logconf[uri].add_variable('ctrlLee2.t', 'float')
-        logconf[uri].add_variable('ctrlLee2.eR_geo', 'float')
+        logconf[uri].add_variable('ctrlLee2.ei1', 'float')
+        logconf[uri].add_variable('ctrlLee2.ei2', 'float')
+        logconf[uri].add_variable('ctrlLee2.ei3', 'float')
         swarm._cfs[uri].cf.log.add_config(logconf[uri])
-        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo']]))
+        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.ei1'], data['ctrlLee2.ei2'], data['ctrlLee2.ei3']]))
         logconf[uri].start()
 
-    # swarm._cfs[CF06].cf.param.set_value('ctrlLee2.disable_props', 1)
+    swarm._cfs[CF06].cf.param.set_value('ctrlLee2.disable_props', 1)
 
     # Choose automatic or manual control
-    print('Press "a" for automatic control or "m" for manual control:', end=' ', flush=True)
+    print('Press "a" for automatic control or "m" for manual control: ', end='', flush=True)
     control_mode = keyboard.read_key()
     time.sleep(0.1)
     print()
@@ -149,9 +150,11 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     elif control_mode == 'm':
         # Send a new setpoint to the leader whenever the joystick is moved
         joystick_reader = JoystickReader()
-        # TODO: change assisted control mode to position hold
-        # joystick_reader.set_assisted_control(JoystickReader.ASSISTED_CONTROL_POSHOLD)
-        joystick_reader.input_updated.add_callback(get_leader_cf(swarm).commander.send_setpoint)
+        joystick_reader.set_assisted_control(JoystickReader.ASSISTED_CONTROL_POSHOLD)
+        def velocity_control_callback(vx, vy, vz, yawrate):
+            get_leader_cf(swarm).commander.send_velocity_world_setpoint(-vy, vx, vz, yawrate)
+            print(f'vx: {-vy:.2f}, vy: {vx:.2f}, vz: {vz:.2f}, yawrate: {yawrate:.2f}   ', end='\r', flush=True)
+        joystick_reader.assisted_input_updated.add_callback(velocity_control_callback)
 
         # Get list of connected devices
         devices_list = joystick_reader.available_devices()
@@ -253,13 +256,13 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     #         yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
     #         swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw - np.pi/4)
 
-    time.sleep(10)
+    # time.sleep(10)
 
-    node_parent_dict[CF04] = [3, 0]
-    node_parent_dict[CF06] = [0, 0]
-    swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
-    swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
-    get_leader_cf(swarm).high_level_commander.go_to(0.0, 0.0, 0.0, 0.0, 2.0, relative=True)
+    # node_parent_dict[CF04] = [3, 0]
+    # node_parent_dict[CF06] = [0, 0]
+    # swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
+    # swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
+    # get_leader_cf(swarm).high_level_commander.go_to(0.0, 0.0, 0.0, 0.0, 2.0, relative=True)
 
     keyboard.wait('space')
     keyboard.unhook_all()
