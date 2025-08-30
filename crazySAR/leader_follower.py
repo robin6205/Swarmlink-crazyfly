@@ -3,6 +3,7 @@ import keyboard
 import csv
 import numpy as np
 import sys
+import shutil
 
 sys.path.append('/home/jonat/crazyflie_scripts_cflib')
 from utils.mocap_thread import MocapThread
@@ -14,6 +15,7 @@ from cflib.utils.reset_estimator import reset_estimator
 from cflib.crazyflie.swarm import CachedCfFactory, Swarm
 from cflib.crazyflie.log import LogConfig
 
+import cfclient
 from cfclient.utils.input import JoystickReader
 
 # Suppress warning from keyboard module
@@ -22,36 +24,36 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
-input_map_name = 'xbox360_mode1'
+input_map_name = 'xbox360_crazySAR'
 
+CF01 = 'radio://0/80/2M/E7E7E7E701'
+CF02 = 'radio://0/80/2M/E7E7E7E702'
+CF03 = 'radio://0/80/2M/E7E7E7E703'
 CF04 = 'radio://0/80/2M/E7E7E7E704'
+CF05 = 'radio://0/80/2M/E7E7E7E705'
 CF06 = 'radio://0/80/2M/E7E7E7E706'
-# FOLLOWER2 = 'radio://0/80/2M/E7E7E7E706'
-# FOLLOWER3 = 'radio://0/80/2M/E7E7E7E703'
-# FOLLOWER4 = 'radio://0/80/2M/E7E7E7E702'
 
 uris = {
+    CF02,
+    # CF03,
     CF04,
-    CF06,
-    # FOLLOWER2,
-    # FOLLOWER3,
-    # FOLLOWER4,
+    # CF06,
 }
 
 mocap_threads = {
+    # CF01: [MocapThread(mocap_system_type, host_name, 'cf01')],
+    CF02: [MocapThread(mocap_system_type, host_name, 'cf02')],
+    # CF03: [MocapThread(mocap_system_type, host_name, 'cf05')],
     CF04: [MocapThread(mocap_system_type, host_name, 'cf04')],
-    CF06: [MocapThread(mocap_system_type, host_name, 'cf06')],
-    # FOLLOWER2: [MocapThread(mocap_system_type, host_name, 'cf06')],
-    # FOLLOWER3: [MocapThread(mocap_system_type, host_name, 'cf05')],
-    # FOLLOWER4: [MocapThread(mocap_system_type, host_name, 'cf02')],
+    # CF05: [MocapThread(mocap_system_type, host_name, 'cf05')],
+    # CF06: [MocapThread(mocap_system_type, host_name, 'cf06')],
 }
 
 node_parent_dict = { # ctrlLee2.node, ctrlLee2.parent
-    CF04: [0, 0],
-    CF06: [1, 0],
-    # FOLLOWER2: [2, 1],
-    # FOLLOWER3: [3, 0],
-    # FOLLOWER4: [4, 3],
+    CF02: [0, 0],
+    CF03: [1, 0],
+    CF04: [3, 0],
+    CF06: [2, 1],
 }
 
 leader_move_increment = 0.5 # m
@@ -132,7 +134,8 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.ei1'], data['ctrlLee2.ei2'], data['ctrlLee2.ei3']]))
         logconf[uri].start()
 
-    swarm._cfs[CF06].cf.param.set_value('ctrlLee2.disable_props', 1)
+    # swarm._cfs[CF04].cf.param.set_value('ctrlLee2.disable_props', 1)
+    # swarm._cfs[CF06].cf.param.set_value('ctrlLee2.disable_props', 1)
 
     # Choose automatic or manual control
     print('Press "a" for automatic control or "m" for manual control: ', end='', flush=True)
@@ -151,10 +154,15 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         # Send a new setpoint to the leader whenever the joystick is moved
         joystick_reader = JoystickReader()
         joystick_reader.set_assisted_control(JoystickReader.ASSISTED_CONTROL_POSHOLD)
-        def velocity_control_callback(vx, vy, vz, yawrate):
-            get_leader_cf(swarm).commander.send_velocity_world_setpoint(-vy, vx, vz, yawrate)
-            print(f'vx: {-vy:.2f}, vy: {vx:.2f}, vz: {vz:.2f}, yawrate: {yawrate:.2f}   ', end='\r', flush=True)
-        joystick_reader.assisted_input_updated.add_callback(velocity_control_callback)
+
+        # Callbacks for joystick events
+        joystick_reader.assisted_input_updated.add_callback(lambda vx, vy, vz, yawrate: get_leader_cf(swarm).commander.send_velocity_world_setpoint(-vy/2, vx/2, vz/2, yawrate))
+        joystick_reader.emergency_stop_updated.add_callback(lambda estop: swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop()) if estop else None)
+        joystick_reader.alt1_updated.add_callback(lambda alt1: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)) if alt1 else None)
+
+        # Add a custom joystick config file
+        configs_dir = cfclient.config_path + "/input"
+        shutil.copyfile(f"crazySAR/{input_map_name}.json", f"{configs_dir}/{input_map_name}.json")
 
         # Get list of connected devices
         devices_list = joystick_reader.available_devices()
