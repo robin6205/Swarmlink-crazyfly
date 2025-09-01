@@ -14,9 +14,9 @@ from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 from cflib.utils.reset_estimator import reset_estimator
 from cflib.crazyflie.swarm import CachedCfFactory, Swarm
 from cflib.crazyflie.log import LogConfig
+from cflib.crazyflie.syncLogger import SyncLogger
 
-import cfclient
-from cfclient.utils.input import JoystickReader
+from utils.xbox360_controller import Xbox360Controller
 
 # Suppress warning from keyboard module
 import warnings
@@ -35,18 +35,18 @@ CF06 = 'radio://0/80/2M/E7E7E7E706'
 
 uris = {
     CF02,
-    # CF03,
+    CF03,
     CF04,
-    # CF06,
+    CF06,
 }
 
 mocap_threads = {
     # CF01: [MocapThread(mocap_system_type, host_name, 'cf01')],
     CF02: [MocapThread(mocap_system_type, host_name, 'cf02')],
-    # CF03: [MocapThread(mocap_system_type, host_name, 'cf05')],
+    CF03: [MocapThread(mocap_system_type, host_name, 'cf05')],
     CF04: [MocapThread(mocap_system_type, host_name, 'cf04')],
     # CF05: [MocapThread(mocap_system_type, host_name, 'cf05')],
-    # CF06: [MocapThread(mocap_system_type, host_name, 'cf06')],
+    CF06: [MocapThread(mocap_system_type, host_name, 'cf06')],
 }
 
 node_parent_dict = { # ctrlLee2.node, ctrlLee2.parent
@@ -142,6 +142,8 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     control_mode = keyboard.read_key()
     time.sleep(0.1)
     print()
+
+    xbox = None
     
     # Automatic control
     if control_mode == 'a':
@@ -151,39 +153,27 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     
     # Manual control
     elif control_mode == 'm':
-        # Send a new setpoint to the leader whenever the joystick is moved
-        joystick_reader = JoystickReader()
-        joystick_reader.set_assisted_control(JoystickReader.ASSISTED_CONTROL_POSHOLD)
+        xbox = Xbox360Controller()
 
-        # Callbacks for joystick events
-        joystick_reader.assisted_input_updated.add_callback(lambda vx, vy, vz, yawrate: get_leader_cf(swarm).commander.send_velocity_world_setpoint(-vy/2, vx/2, vz/2, yawrate))
-        joystick_reader.emergency_stop_updated.add_callback(lambda estop: swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop()) if estop else None)
-        joystick_reader.alt1_updated.add_callback(lambda alt1: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)) if alt1 else None)
+        def flight_controls(backward, right, down, yawrate):
+            vx = right/2
+            vy = -backward/2
+            vz = -down/2
+            yawrate = 0
+            get_leader_cf(swarm).commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
 
-        # Add a custom joystick config file
-        configs_dir = cfclient.config_path + "/input"
-        shutil.copyfile(f"crazySAR/{input_map_name}.json", f"{configs_dir}/{input_map_name}.json")
+        xbox.add_flight_controls([1, 0, 4, 3], flight_controls)
+        xbox.add_button(1, lambda: swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop()))
+        xbox.add_button(6, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
+        xbox.add_button(7, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
+        xbox.add_button(8, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
-        # Get list of connected devices
-        devices_list = joystick_reader.available_devices()
-
-        if len(devices_list) > 0:
-            device_name = devices_list[0].name
-
-            # Start getting input data from the device
-            joystick_reader.start_input(device_name)
-
-            # Set mapping from the joystick to setpoints from a built-in configuration
-            joystick_reader.set_input_map(device_name, input_map_name)
-
-            print('Ready to fly!')
-
-        else:
-            print("No joystick devices found. Please connect a joystick and try again.")
-            exit()
+        xbox.open()
+        print('Ready to fly!')
     
     else:
         print('Invalid key. Exiting...')
+        exit()
 
     # Initialize in-flight keyboard options
     if control_mode == 'a':
@@ -214,10 +204,10 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
             time.sleep(3)
         keyboard.on_press_key('l', land_leader)
     
-    # Change trajectory
-    keyboard.on_press_key('0', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
-    keyboard.on_press_key('1', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
-    keyboard.on_press_key('2', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
+        # Change trajectory
+        keyboard.on_press_key('0', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
+        keyboard.on_press_key('1', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
+        keyboard.on_press_key('2', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
     # Change flapping frequency
     def increase_flap_freq(e):
@@ -280,10 +270,27 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Emergency stop all (only way to kill the followers)
     swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop())
 
+    # Check battery voltage of each Crazyflie
+    def print_vbat(scf: SyncCrazyflie):
+        battery_logconf = LogConfig('', 10)
+        battery_logconf.add_variable('pm.vbat', 'float')
+        
+        with SyncLogger(scf, battery_logconf) as logger:
+            for log_entry in logger:
+                vbat = log_entry[1]['pm.vbat']
+                print(f'cf{scf.cf.link_uri[-2:]} battery: {vbat:<.2f} V')
+                break
+    
+    time.sleep(1)
+    swarm.parallel_safe(print_vbat)
+
     for uri in uris:
         logconf[uri].stop()
         time.sleep(0.1)
         file[uri].close()
+    
+    if xbox is not None:
+        xbox.close()
 
 for mocap_thread in mocap_threads.values():
     mocap_thread[0].close()

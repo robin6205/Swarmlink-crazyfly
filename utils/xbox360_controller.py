@@ -43,7 +43,10 @@ class Xbox360Controller(Thread):
     def read(self):
         [axis_values, button_values] = self.joystick.read(self.device_id)
 
-        self.flight_callback(axis_values[self.flight_axes[0]], -axis_values[self.flight_axes[1]], axis_values[self.flight_axes[2]], -axis_values[self.flight_axes[3]])
+        self.flight_callback(axis_values[self.flight_axes[0]],
+                             axis_values[self.flight_axes[1]],
+                             axis_values[self.flight_axes[2]], 
+                             axis_values[self.flight_axes[3]])
 
         for axis, callback in self.axis_callbacks.items():
             callback(axis_values[axis])

@@ -6,20 +6,6 @@
       "rp_dead_band": 0.1,
       "axis": [
         {
-          "scale": -1.0,
-          "type": "Input.AXIS",
-          "id": 4,
-          "key": "thrust",
-          "name": "thrust"
-        },
-        {
-          "scale": 1.0,
-          "type": "Input.AXIS",
-          "id": 3,
-          "key": "yaw",
-          "name": "yaw"
-        },
-        {
           "scale": 1.0,
           "type": "Input.AXIS",
           "id": 0,
@@ -34,18 +20,18 @@
           "name": "pitch"
         },
         {
-          "scale": -1.0,
-          "type": "Input.BUTTON",
-          "id": -1,
-          "key": "pitchNeg",
-          "name": "pitchNeg"
+          "scale": 1.0,
+          "type": "Input.AXIS",
+          "id": 3,
+          "key": "yaw",
+          "name": "yaw"
         },
         {
-          "scale": 1.0,
-          "type": "Input.BUTTON",
-          "id": -1,
-          "key": "pitchPos",
-          "name": "pitchPos"
+          "scale": -1.0,
+          "type": "Input.AXIS",
+          "id": 4,
+          "key": "thrust",
+          "name": "thrust"
         },
         {
           "scale": 1.0,
@@ -53,20 +39,6 @@
           "id": 1,
           "key": "estop",
           "name": "killswitch"
-        },
-        {
-          "scale": -1.0,
-          "type": "Input.BUTTON",
-          "id": -1,
-          "key": "rollNeg",
-          "name": "rollNeg"
-        },
-        {
-          "scale": 1.0,
-          "type": "Input.BUTTON",
-          "id": -1,
-          "key": "rollPos",
-          "name": "rollPos"
         },
         {
           "scale": 1.0,
@@ -78,15 +50,22 @@
         {
           "scale": 1.0,
           "type": "Input.BUTTON",
-          "id": -1,
-          "key": "exit",
-          "name": "exitapp"
+          "id": 6,
+          "key": "arm",
+          "name": "line"
+        },
+        {
+          "scale": 1.0,
+          "type": "Input.BUTTON",
+          "id": 7,
+          "key": "alt1",
+          "name": "square"
         },
         {
           "scale": 1.0,
           "type": "Input.BUTTON",
           "id": 8,
-          "key": "alt1",
+          "key": "alt2",
           "name": "flapper"
         }
       ]
