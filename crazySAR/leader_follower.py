@@ -24,7 +24,6 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
-input_map_name = 'xbox360_crazySAR'
 
 CF01 = 'radio://0/80/2M/E7E7E7E701'
 CF02 = 'radio://0/80/2M/E7E7E7E702'
@@ -32,28 +31,34 @@ CF03 = 'radio://0/80/2M/E7E7E7E703'
 CF04 = 'radio://0/80/2M/E7E7E7E704'
 CF05 = 'radio://0/80/2M/E7E7E7E705'
 CF06 = 'radio://0/80/2M/E7E7E7E706'
+BL01 = 'radio://0/80/2M/E7E7E7E711'
 
 uris = {
+    CF01,
     CF02,
     CF03,
     CF04,
     CF06,
+    # BL01,
 }
 
 mocap_threads = {
-    # CF01: [MocapThread(mocap_system_type, host_name, 'cf01')],
+    CF01: [MocapThread(mocap_system_type, host_name, 'cf01')],
     CF02: [MocapThread(mocap_system_type, host_name, 'cf02')],
     CF03: [MocapThread(mocap_system_type, host_name, 'cf05')],
     CF04: [MocapThread(mocap_system_type, host_name, 'cf04')],
     # CF05: [MocapThread(mocap_system_type, host_name, 'cf05')],
     CF06: [MocapThread(mocap_system_type, host_name, 'cf06')],
+    # BL01: [MocapThread(mocap_system_type, host_name, 'cf01')],
 }
 
 node_parent_dict = { # ctrlLee2.node, ctrlLee2.parent
-    CF02: [0, 0],
-    CF03: [1, 0],
-    CF04: [3, 0],
+    CF01: [0, 0],
+    CF02: [1, 0],
+    CF03: [3, 0],
+    CF04: [4, 3],
     CF06: [2, 1],
+    # BL01: [0, 0],
 }
 
 leader_move_increment = 0.5 # m
@@ -82,6 +87,8 @@ def init(scf: SyncCrazyflie):
     cf.param.set_value('ctrlLee2.flap_phase', -0.2)
 
     cf.param.set_value('ctrlLee2.disable_props', 0)
+
+    # cf.param.set_value('ctrlLee2.trajectory', 3) # 0: line, 1: square, 2: flapper, 3: star
 
     reset_estimator(cf)
 
@@ -123,15 +130,13 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     for uri in uris:
         file[uri] = open(f'crazySAR/log{uri[-2:]}.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
-        writer[uri].writerow(['time', 'ei1', 'ei2', 'ei3'])
+        writer[uri].writerow(['time', 'eR_geo'])
 
         logconf[uri] = LogConfig('', 100)
         logconf[uri].add_variable('ctrlLee2.t', 'float')
-        logconf[uri].add_variable('ctrlLee2.ei1', 'float')
-        logconf[uri].add_variable('ctrlLee2.ei2', 'float')
-        logconf[uri].add_variable('ctrlLee2.ei3', 'float')
+        logconf[uri].add_variable('ctrlLee2.eR_geo', 'float')
         swarm._cfs[uri].cf.log.add_config(logconf[uri])
-        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.ei1'], data['ctrlLee2.ei2'], data['ctrlLee2.ei3']]))
+        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo']]))
         logconf[uri].start()
 
     # swarm._cfs[CF04].cf.param.set_value('ctrlLee2.disable_props', 1)
@@ -167,6 +172,14 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         xbox.add_button(6, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
         xbox.add_button(7, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
         xbox.add_button(8, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
+
+        def reassign_graph():
+            node_parent_dict[CF02] = [1, 0]
+            node_parent_dict[BL01] = [0, 0]
+            swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
+            swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
+
+        xbox.add_button(0, reassign_graph)
 
         xbox.open()
         print('Ready to fly!')
@@ -253,14 +266,6 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     #         key2 = keyboard.read_key()
     #         yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
     #         swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw - np.pi/4)
-
-    # time.sleep(10)
-
-    # node_parent_dict[CF04] = [3, 0]
-    # node_parent_dict[CF06] = [0, 0]
-    # swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
-    # swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
-    # get_leader_cf(swarm).high_level_commander.go_to(0.0, 0.0, 0.0, 0.0, 2.0, relative=True)
 
     keyboard.wait('space')
     keyboard.unhook_all()
