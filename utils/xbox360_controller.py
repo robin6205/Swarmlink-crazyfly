@@ -15,8 +15,7 @@ class Xbox360Controller(Thread):
         if len(devices) > 0:
             self.device_id = devices[0]["id"]
         else:
-            print("No joystick devices found. Please connect a joystick and try again.")
-            exit()
+            raise Exception("No joystick devices found. Please connect a joystick and try again.")
 
         self.axis_callbacks = {}
         self.button_callbacks = {}
@@ -42,11 +41,12 @@ class Xbox360Controller(Thread):
 
     def read(self):
         [axis_values, button_values] = self.joystick.read(self.device_id)
-
-        self.flight_callback(axis_values[self.flight_axes[0]],
-                             axis_values[self.flight_axes[1]],
-                             axis_values[self.flight_axes[2]], 
-                             axis_values[self.flight_axes[3]])
+        
+        if self.flight_callback is not None and len(self.flight_axes) == 4:
+            self.flight_callback(axis_values[self.flight_axes[0]],
+                                axis_values[self.flight_axes[1]],
+                                axis_values[self.flight_axes[2]], 
+                                axis_values[self.flight_axes[3]])
 
         for axis, callback in self.axis_callbacks.items():
             callback(axis_values[axis])
