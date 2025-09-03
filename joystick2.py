@@ -24,9 +24,9 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
 
     def flight_controls(roll, pitch, yawrate, thrust):
         roll = roll * Config().get("max_rp")
-        pitch = pitch * Config().get("max_rp")
+        pitch = -pitch * Config().get("max_rp")
         yawrate = 0 # yawrate * Config().get("max_yaw")
-        thrust = int(thrust * 0xFFFF if thrust > 0 else 0)
+        thrust = int(-thrust * 0xFFFF if -thrust > 0 else 0)
         cf.commander.send_setpoint(roll, pitch, yawrate, thrust)
     
     xbox.add_flight_controls([0, 1, 3, 4], flight_controls)
