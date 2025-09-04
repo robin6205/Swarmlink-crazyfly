@@ -19,7 +19,7 @@ host_name = '192.168.1.115'
 
 # change the URI. 
 # example: 'radio://0/80/2M/E7E7E7E705'
-uri = 'radio://0/80/2M/E7E7E7E711'
+uri = 'radio://0/80/2M/E7E7E7E712'
 
 # change the rigid body name to match Vicon object
 # example: 'cf05'
@@ -37,7 +37,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
 
     # Set parameters
     cf.param.set_value('stabilizer.estimator', '2') # 2: Kalman
-    cf.param.set_value('stabilizer.controller', '1') # 1: PID, 2: Mellinger, 5: Lee, 6: Custom
+    # cf.param.set_value('stabilizer.controller', '1') # 1: PID, 2: Mellinger, 5: Lee, 6: Custom
 
     reset_estimator(cf)
 
@@ -59,17 +59,8 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         cf.platform.send_arming_request(True)
         time.sleep(1)
 
-        xbox = Xbox360Controller()
-
-        def flight_controls(backward, right, down, yawrate):
-            vx = right/2
-            vy = -backward/2
-            vz = -down/2
-            yawrate = 0
-            cf.commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
-
-        xbox.add_flight_controls([1, 0, 4, 3], flight_controls)
-
+        xbox = Xbox360Controller(cf)
+        xbox.add_velocity_flight_controls()
         xbox.open()
 
         while True:
