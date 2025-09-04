@@ -37,7 +37,7 @@ uris = {
     CF01,
     CF02,
     CF03,
-    CF04,
+    # CF04,
     CF06,
     # BL01,
 }
@@ -46,7 +46,7 @@ mocap_threads = {
     CF01: [MocapThread(mocap_system_type, host_name, 'cf01')],
     CF02: [MocapThread(mocap_system_type, host_name, 'cf02')],
     CF03: [MocapThread(mocap_system_type, host_name, 'cf05')],
-    CF04: [MocapThread(mocap_system_type, host_name, 'cf04')],
+    # CF04: [MocapThread(mocap_system_type, host_name, 'cf04')],
     # CF05: [MocapThread(mocap_system_type, host_name, 'cf05')],
     CF06: [MocapThread(mocap_system_type, host_name, 'cf06')],
     # BL01: [MocapThread(mocap_system_type, host_name, 'cf01')],
@@ -69,9 +69,6 @@ def init(scf: SyncCrazyflie):
     cf = scf.cf
 
     # Set parameters
-    # cf.param.set_value('locSrv.extPosStdDev', 0.001)
-    # cf.param.set_value('locSrv.extQuatStdDev', 0.05)
-    
     cf.param.set_value('stabilizer.estimator', '2')
     cf.param.set_value('stabilizer.controller', '6')
 
@@ -88,7 +85,7 @@ def init(scf: SyncCrazyflie):
 
     cf.param.set_value('ctrlLee2.disable_props', 0)
 
-    # cf.param.set_value('ctrlLee2.trajectory', 3) # 0: line, 1: square, 2: flapper, 3: star
+    cf.param.set_value('ctrlLee2.trajectory', 0) # 0: line, 1: square, 2: flapper, 3: star
 
     reset_estimator(cf)
 
@@ -155,41 +152,7 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         # Leader take off
         get_leader_cf(swarm).high_level_commander.takeoff(1.5, 3.0)
         print('Taking off...')
-    
-    # Manual control
-    elif control_mode == 'm':
-        xbox = Xbox360Controller()
 
-        def flight_controls(backward, right, down, yawrate):
-            vx = right/2
-            vy = -backward/2
-            vz = -down/2
-            yawrate = 0
-            get_leader_cf(swarm).commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
-
-        xbox.add_flight_controls([1, 0, 4, 3], flight_controls)
-        xbox.add_button(1, lambda: swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop()))
-        xbox.add_button(6, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
-        xbox.add_button(7, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
-        xbox.add_button(8, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
-
-        def reassign_graph():
-            node_parent_dict[CF02] = [1, 0]
-            node_parent_dict[BL01] = [0, 0]
-            swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
-            swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
-
-        xbox.add_button(0, reassign_graph)
-
-        xbox.open()
-        print('Ready to fly!')
-    
-    else:
-        print('Invalid key. Exiting...')
-        exit()
-
-    # Initialize in-flight keyboard options
-    if control_mode == 'a':
         # Move leader with arrow keys
         keyboard.on_press_key('up', lambda e: get_leader_cf(swarm).high_level_commander.go_to(0.0, leader_move_increment, 0.0, 0.0, 2.0, relative=True))
         keyboard.on_press_key('down', lambda e: get_leader_cf(swarm).high_level_commander.go_to(0.0, -leader_move_increment, 0.0, 0.0, 2.0, relative=True))
@@ -222,6 +185,53 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         keyboard.on_press_key('1', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
         keyboard.on_press_key('2', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
+    # Manual control
+    elif control_mode == 'm':
+        xbox = Xbox360Controller()
+
+        velocity_multiplier = 1.0
+        def flight_controls(backward, right, down, yawrate):
+            vx = right/velocity_multiplier
+            vy = -backward/velocity_multiplier
+            vz = -down/velocity_multiplier
+            yawrate = 0
+            get_leader_cf(swarm).commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
+        xbox.add_flight_controls([Xbox360Controller.LJ_V,
+                                  Xbox360Controller.LJ_H,
+                                  Xbox360Controller.RJ_V,
+                                  Xbox360Controller.RJ_H], flight_controls)
+
+        xbox.add_button_press_callback(Xbox360Controller.B, lambda: swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop()))
+        xbox.add_axis_press_callback(Xbox360Controller.DPAD_H, -1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
+        xbox.add_axis_press_callback(Xbox360Controller.DPAD_V, -1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
+        xbox.add_axis_press_callback(Xbox360Controller.DPAD_H, 1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
+
+        def reassign_graph():
+            node_parent_dict[CF01] = [3, 0]
+            node_parent_dict[CF02] = [0, 0]
+            node_parent_dict[CF03] = [4, 3]
+            node_parent_dict[CF06] = [1, 0]
+            swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
+            swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
+        xbox.add_button_press_callback(Xbox360Controller.X, reassign_graph)
+
+        def reassign_graph_back():
+            node_parent_dict[CF01] = [0, 0]
+            node_parent_dict[CF02] = [1, 0]
+            node_parent_dict[CF03] = [3, 0]
+            node_parent_dict[CF06] = [2, 1]
+            swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
+            swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
+        xbox.add_button_press_callback(Xbox360Controller.Y, reassign_graph_back)
+
+        xbox.open()
+        print('Ready to fly!')
+    
+    else:
+        print('Invalid key. Exiting...')
+        exit()
+
+    # Initialize in-flight keyboard options
     # Change flapping frequency
     def increase_flap_freq(e):
         flap_freq = float(get_leader_cf(swarm).param.get_value('ctrlLee2.flap_freq'))
