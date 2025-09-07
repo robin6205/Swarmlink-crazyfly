@@ -3,20 +3,17 @@ import keyboard
 import csv
 import numpy as np
 import sys
-import shutil
-
-sys.path.append('/home/jonat/crazyflie_scripts_cflib')
-from utils.mocap_thread import MocapThread
 
 import cflib.crtp
-from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 from cflib.utils.reset_estimator import reset_estimator
-from cflib.crazyflie.swarm import CachedCfFactory, Swarm
 from cflib.crazyflie.log import LogConfig
 from cflib.crazyflie.syncLogger import SyncLogger
 
+sys.path.append('/home/jonat/crazyflie-scripts-cflib')
+from utils.mocap_thread import MocapThread
 from utils.xbox360_controller import Xbox360Controller
+from utils.crazySAR import CrazySAR
 
 # Suppress warning from keyboard module
 import warnings
@@ -52,7 +49,7 @@ mocap_threads = {
     # BL01: [MocapThread(mocap_system_type, host_name, 'cf01')],
 }
 
-node_parent_dict = { # ctrlLee2.node, ctrlLee2.parent
+graph = { # ctrlLee2.node, ctrlLee2.parent
     CF01: [0, 0],
     CF02: [1, 0],
     CF03: [3, 0],
@@ -93,23 +90,7 @@ def init(scf: SyncCrazyflie):
     cf.platform.send_arming_request(True)
     time.sleep(1)
 
-def find_key(my_dict: dict, value_to_find):
-    for key, value in my_dict.items():
-        if value == value_to_find:
-            return key
-    exit()
-
-def set_node_parent(scf: SyncCrazyflie, node: int, parent: int):
-    cf = scf.cf
-    cf.param.set_value('ctrlLee2.node', node)
-    cf.param.set_value('ctrlLee2.parent', parent)
-
-def get_leader_cf(swarm: Swarm):
-    leader_uri = find_key(node_parent_dict, [0, 0])
-    leader: Crazyflie = swarm._cfs[leader_uri].cf
-    return leader
-
-with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
+with CrazySAR(uris, graph) as swarm:
     # Start sending mocap data to the Crazyflies
     swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
 
@@ -117,7 +98,7 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     swarm.parallel_safe(init)
 
     # Set node and parent for each Crazyflie
-    swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
+    swarm.send_graph()
 
     # Initialize loggers
     file = dict()
@@ -150,16 +131,16 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Automatic control
     if control_mode == 'a':
         # Leader take off
-        get_leader_cf(swarm).high_level_commander.takeoff(1.5, 3.0)
+        swarm.leader.high_level_commander.takeoff(1.5, 3.0)
         print('Taking off...')
 
         # Move leader with arrow keys
-        keyboard.on_press_key('up', lambda e: get_leader_cf(swarm).high_level_commander.go_to(0.0, leader_move_increment, 0.0, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('down', lambda e: get_leader_cf(swarm).high_level_commander.go_to(0.0, -leader_move_increment, 0.0, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('left', lambda e: get_leader_cf(swarm).high_level_commander.go_to(-leader_move_increment, 0.0, 0.0, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('right', lambda e: get_leader_cf(swarm).high_level_commander.go_to(leader_move_increment, 0.0, 0.0, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('\'', lambda e: get_leader_cf(swarm).high_level_commander.go_to(0.0, 0.0, leader_move_increment, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('/', lambda e: get_leader_cf(swarm).high_level_commander.go_to(0.0, 0.0, -leader_move_increment, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('up', lambda e: swarm.leader.high_level_commander.go_to(0.0, leader_move_increment, 0.0, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('down', lambda e: swarm.leader.high_level_commander.go_to(0.0, -leader_move_increment, 0.0, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('left', lambda e: swarm.leader.high_level_commander.go_to(-leader_move_increment, 0.0, 0.0, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('right', lambda e: swarm.leader.high_level_commander.go_to(leader_move_increment, 0.0, 0.0, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('\'', lambda e: swarm.leader.high_level_commander.go_to(0.0, 0.0, leader_move_increment, 0.0, 2.0, relative=True))
+        keyboard.on_press_key('/', lambda e: swarm.leader.high_level_commander.go_to(0.0, 0.0, -leader_move_increment, 0.0, 2.0, relative=True))
 
         # Change leader move increment
         def increase_leader_move_increment(e):
@@ -176,7 +157,7 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
 
         # Soft landing
         def land_leader(e):
-            get_leader_cf(swarm).high_level_commander.land(1.0, 2.0)
+            swarm.leader.high_level_commander.land(1.0, 2.0)
             time.sleep(3)
         keyboard.on_press_key('l', land_leader)
     
@@ -195,7 +176,7 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
             vy = -backward/velocity_multiplier
             vz = -down/velocity_multiplier
             yawrate = 0
-            get_leader_cf(swarm).commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
+            swarm.leader.commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
         xbox.add_flight_controls([Xbox360Controller.LJ_V,
                                   Xbox360Controller.LJ_H,
                                   Xbox360Controller.RJ_V,
@@ -206,23 +187,19 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         xbox.add_axis_press_callback(Xbox360Controller.DPAD_V, -1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
         xbox.add_axis_press_callback(Xbox360Controller.DPAD_H, 1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
-        def reassign_graph():
-            node_parent_dict[CF01] = [3, 0]
-            node_parent_dict[CF02] = [0, 0]
-            node_parent_dict[CF03] = [4, 3]
-            node_parent_dict[CF06] = [1, 0]
-            swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
-            swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
-        xbox.add_button_press_callback(Xbox360Controller.X, reassign_graph)
+        xbox.add_button_press_callback(Xbox360Controller.X, lambda: swarm.send_graph({
+            CF01: [3, 0],
+            CF02: [0, 0],
+            CF03: [4, 3],
+            CF06: [1, 0],
+        }))
 
-        def reassign_graph_back():
-            node_parent_dict[CF01] = [0, 0]
-            node_parent_dict[CF02] = [1, 0]
-            node_parent_dict[CF03] = [3, 0]
-            node_parent_dict[CF06] = [2, 1]
-            swarm.parallel_safe(set_node_parent, args_dict=node_parent_dict)
-            swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
-        xbox.add_button_press_callback(Xbox360Controller.Y, reassign_graph_back)
+        xbox.add_button_press_callback(Xbox360Controller.Y, lambda: swarm.send_graph({
+            CF01: [0, 0],
+            CF02: [1, 0],
+            CF03: [3, 0],
+            CF06: [2, 1],
+        }))
 
         xbox.open()
         print('Ready to fly!')
@@ -234,12 +211,12 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
     # Initialize in-flight keyboard options
     # Change flapping frequency
     def increase_flap_freq(e):
-        flap_freq = float(get_leader_cf(swarm).param.get_value('ctrlLee2.flap_freq'))
+        flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
         swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq + 2*np.pi*0.125)) # 0.125 Hz increment
     keyboard.on_press_key('f', increase_flap_freq)
 
     def decrease_flap_freq(e):
-        flap_freq = float(get_leader_cf(swarm).param.get_value('ctrlLee2.flap_freq'))
+        flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
         swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
     keyboard.on_press_key('s', decrease_flap_freq)
 

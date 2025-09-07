@@ -134,8 +134,8 @@ class Xbox360Controller(Thread):
             thrust = int(-thrust * 0xFFFF if -thrust > 0 else 0)
             self.cf.commander.send_setpoint(roll, pitch, yawrate, thrust)
 
-        self.add_flight_controls([0, 1, 3, 4], flight_controls)
-    
+        self.add_flight_controls([Xbox360Controller.LJ_H, Xbox360Controller.LJ_V, Xbox360Controller.RJ_H, Xbox360Controller.RJ_V], flight_controls)
+
     def add_velocity_flight_controls(self):
         """
         Add velocity flight controls for the given Crazyflie.
@@ -150,7 +150,7 @@ class Xbox360Controller(Thread):
             yawrate = 0
             self.cf.commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
 
-        self.add_flight_controls([1, 0, 4, 3], flight_controls)
+        self.add_flight_controls([Xbox360Controller.LJ_V, Xbox360Controller.LJ_H, Xbox360Controller.RJ_V, Xbox360Controller.RJ_H], flight_controls)
 
     def add_button_press_callback(self, button: int, callback):
         """
