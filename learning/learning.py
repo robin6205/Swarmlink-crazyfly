@@ -1,15 +1,19 @@
 import time
-import csv
 import sys
+import keyboard
 
-sys.path.append('/home/jonat/crazyflie_scripts_cflib')
+sys.path.append('/home/jonat/crazyflie-scripts-cflib')
 from utils.mocap_thread import MocapThread
+from utils.xbox360_controller import Xbox360Controller
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 from cflib.utils.reset_estimator import reset_estimator
-from cflib.crazyflie.log import LogConfig
+
+# Suppress warning from keyboard module
+import warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 mocap_system_type = 'vicon'
 
@@ -19,7 +23,7 @@ host_name = '192.168.1.115'
 
 # change the URI. 
 # example: 'radio://0/80/2M/E7E7E7E705'
-uri = 'radio://0/80/2M/E7E7E7E705'
+uri = 'radio://0/80/2M/E7E7E7E707'
 
 # change the rigid body name to match Vicon object
 # example: 'cf05'
@@ -37,8 +41,8 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
 
     # Set parameters
     cf.param.set_value('stabilizer.estimator', '2') # 2: Kalman
-    cf.param.set_value('stabilizer.controller', '6') # 1: PID, 2: Mellinger, 5: Lee, 6: Custom
-    cf.param.set_value('hamin.use_nominal', '1')
+    cf.param.set_value('ILBC.nominal_controller', '1') # 1: PID, 2: LQR
+    cf.param.set_value('ILBC.use_nominal', '1') # 0: learned, 1: nominal
 
     reset_estimator(cf)
     
@@ -47,63 +51,108 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         cf.platform.send_arming_request(True)
         time.sleep(1)
 
-        # Logging
-        file = open(f'learning/log.csv', 'w', newline='')
-        writer = csv.writer(file)
-        writer.writerow(['timestamp', 'nominal_thrust', 'learned_thrust', 'vbz_plus', 'vbz', 'R33'])
-
-        logconf = LogConfig(name='1', period_in_ms=100)
-        logconf.add_variable('hamin.nominal_thrust', 'float')
-        logconf.add_variable('hamin.learned_thrust', 'float')
-        logconf.add_variable('hamin.vbz_plus', 'float')
-        logconf.add_variable('hamin.vbz', 'float')
-        logconf.add_variable('hamin.R33', 'float')
-        cf.log.add_config(logconf)
-        logconf.data_received_cb.add_callback(lambda timestamp, data, logconf: writer.writerow([timestamp, data['hamin.nominal_thrust'], data['hamin.learned_thrust'], data['hamin.vbz_plus'], data['hamin.vbz'], data['hamin.R33']]))
-        logconf.start()
-
-        # logconf = LogConfig(name='2', period_in_ms=100)
-        # logconf.add_variable('hamin.vx_plus', 'float')
-        # logconf.add_variable('hamin.vy_plus', 'float')
-        # logconf.add_variable('hamin.vz_plus', 'float')
-        # logconf.add_variable('hamin.vx', 'float')
-        # logconf.add_variable('hamin.vy', 'float')
-        # logconf.add_variable('hamin.vz', 'float')
-        # cf.log.add_config(logconf)
-        # logconf.data_received_cb.add_callback(lambda timestamp, data, logconf: writer.writerow([timestamp, data['hamin.vx_plus'], data['hamin.vy_plus'], data['hamin.vz_plus'], data['hamin.vx'], data['hamin.vy'], data['hamin.vz']]))
-        # logconf.start()
-
-        # Take off
-        cf.high_level_commander.takeoff(0.5, 3.0)
-        print('Taking off...')
-        time.sleep(5)
-
-        cf.param.set_value('hamin.use_nominal', '0')
+        # Choose automatic or manual control
+        print('Press "a" for automatic control or "m" for manual control: ', end='', flush=True)
+        control_mode = keyboard.read_key()
         time.sleep(0.1)
+        print()
 
-        cf.high_level_commander.go_to(0.0, 0.0, 1.5, 0.0, 2.0)
-        time.sleep(2)
+        xbox = None
 
-        cf.high_level_commander.go_to(0.0, 0.0, 0.5, 0.0, 2.0)
-        time.sleep(2)
+        # Automatic control
+        if control_mode == 'a':
+            for i in range(50):
+                cf.commander.send_position_setpoint(0, 0, 1.0, 0)
+                time.sleep(0.1)
 
-        cf.high_level_commander.go_to(0.0, 0.0, 1.5, 0.0, 2.0)
-        time.sleep(2)
+            cf.param.set_value('ILBC.nominal_controller', '2')
+            time.sleep(0.1)
 
-        # Land
-        cf.high_level_commander.land(0.0, 3.0)
-        print('Landing...')
-        time.sleep(3)
+            for i in range(50):
+                cf.commander.send_position_setpoint(0.0, 0.0, 1.5, 0)
+                time.sleep(0.1)
+
+            cf.param.set_value('ILBC.nominal_controller', '1')
+            time.sleep(0.1)
+            
+            for i in range(20):
+                cf.commander.send_position_setpoint(-5.0, 1.0, 1.5, 0)
+                time.sleep(0.1)
+
+            cf.param.set_value('ILBC.nominal_controller', '2')
+            time.sleep(0.1)
+
+            for i in range(50):
+                cf.commander.send_position_setpoint(0.0, 0.0, 1.5, 0)
+                time.sleep(0.1)
+            
+            cf.param.set_value('ILBC.nominal_controller', '1')
+            time.sleep(0.1)
+            
+            for i in range(50):
+                cf.commander.send_position_setpoint(-2.0, 0, 2.5, -90)
+                time.sleep(0.1)
+            
+            cf.param.set_value('ILBC.nominal_controller', '2')
+            time.sleep(0.1)
+            
+            for i in range(50):
+                cf.commander.send_position_setpoint(0.0, 0.0, 1.5, 0)
+                time.sleep(0.1)
+
+            cf.param.set_value('ILBC.nominal_controller', '1')
+            time.sleep(0.1)
+
+            for i in range(30):
+                cf.commander.send_position_setpoint(0.0, 0.0, 0.2, 0)
+                time.sleep(0.1)
+            
+            cf.loc.send_emergency_stop()
+
+        # Manual control
+        elif control_mode == 'm':
+            xbox = Xbox360Controller()
+
+            def flight_controls(backward, right, down, _):
+                x = right
+                y = -backward
+                z = 1 - down
+                cf.commander.send_position_setpoint(x, y, z, 0)
+            xbox.add_flight_controls([Xbox360Controller.LJ_V,
+                                      Xbox360Controller.LJ_H,
+                                      Xbox360Controller.RJ_V,
+                                      Xbox360Controller.RJ_H], flight_controls)
+
+            def estop():
+                raise KeyboardInterrupt
+            xbox.add_button_press_callback(Xbox360Controller.B, estop)
+
+            # Switch to PID nominal controller
+            xbox.add_button_press_callback(Xbox360Controller.X, lambda: cf.param.set_value('ILBC.nominal_controller', '1'))
+
+            # Switch to LQR nominal controller
+            xbox.add_button_press_callback(Xbox360Controller.Y, lambda: cf.param.set_value('ILBC.nominal_controller', '2'))
+
+            xbox.open()
+            print('Ready to fly!')
+
+            while True:
+                time.sleep(0.1)
+        
+        else:
+            print('Invalid key. Exiting...')
+            exit()
 
     except KeyboardInterrupt:
         # press Ctrl+C to immediately send an emergency stop signal
-        pass
-    
-    print('Emergency stop!')
-    cf.loc.send_emergency_stop()
+        print('Emergency stop!')
+        cf.loc.send_emergency_stop()
 
-    logconf.stop()
+    # Stop logging and close log file
+    cf.param.set_value('usd.logging', '0')
     time.sleep(0.1)
-    file.close()
+
+    if xbox is not None:
+        xbox.close()
 
 mocap_thread.close()

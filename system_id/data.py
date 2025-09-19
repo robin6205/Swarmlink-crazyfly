@@ -6,8 +6,7 @@ import matplotlib.pyplot as plt
 df = pd.read_csv('system_id/crazyflie-brushless-max-thrust-max-torque.csv')
 
 force = df['Force Z (N)']/4
-torque = -df['Torque Z (N-m)']/4
-torque2force = torque / force
+torque2force = -df['Torque Z (N-m)'] / df['Force Z (N)']
 
 plt.figure(figsize=(10, 6))
 plt.subplot(2, 1, 1)
