@@ -6,6 +6,7 @@ from pydrake.all import (
     DiscreteTimeApproximation,
     DiscreteTimeLinearQuadraticRegulator,
 )
+import pyperclip
 
 def rotation_matrix(phi, theta, psi):
     cphi, sphi = np.cos(phi), np.sin(phi)
@@ -88,12 +89,12 @@ if __name__ == "__main__":
 
     sys = Linearize(quad, context)
 
-    freq = 100
+    freq = 500
     sysd = DiscreteTimeApproximation(sys, 1/freq)
     Ad, Bd = sysd.A(), sysd.B()
     
     # LQR
-    Q = np.diag([.05, .05, 1, .05, .05, 1, 1, 1, 1, 100, 100, 1])
+    Q = np.diag([1, 1, 1, 1, 1, 1, .0000001, .0000001, .0000001, 0, 0, 0])
     R = np.diag([1, 1, 1, 1])
     K = DiscreteTimeLinearQuadraticRegulator(Ad, Bd, Q, R)[0]
 
@@ -113,10 +114,13 @@ if __name__ == "__main__":
     #     print()
     # print("};")
 
-    print("const float K[48] = {")
+    output = "const float K[48] = {\n"
     for i in range(4):
-        print("  ", end="")
+        output += "  "
         for j in range(12):
-            print(f"{K[i, j]}f, ", end="")
-        print()
-    print("};")
+            output += f"{K[i, j]}f, "
+        output += "\n"
+    output += "};"
+    print(output)
+
+    pyperclip.copy(output)

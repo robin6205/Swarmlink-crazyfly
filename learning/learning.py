@@ -33,6 +33,8 @@ cflib.crtp.init_drivers()
 
 mocap_thread = MocapThread(mocap_system_type, host_name, rigid_body_name)
 
+running = True
+
 with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     cf = scf.cf
 
@@ -50,6 +52,9 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         # Arm the Crazyflie
         cf.platform.send_arming_request(True)
         time.sleep(1)
+
+        # Start logging
+        cf.param.set_value('usd.logging', '1')
 
         # Choose automatic or manual control
         print('Press "a" for automatic control or "m" for manual control: ', end='', flush=True)
@@ -124,7 +129,9 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
                                       Xbox360Controller.RJ_H], flight_controls)
 
             def estop():
-                raise KeyboardInterrupt
+                global running
+                running = False
+                cf.loc.send_emergency_stop()
             xbox.add_button_press_callback(Xbox360Controller.B, estop)
 
             # Switch to PID nominal controller
@@ -136,7 +143,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
             xbox.open()
             print('Ready to fly!')
 
-            while True:
+            while running:
                 time.sleep(0.1)
         
         else:
