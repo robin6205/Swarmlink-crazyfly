@@ -1,6 +1,7 @@
 import time
 import sys
 import keyboard
+import numpy as np
 
 sys.path.append('/home/jonat/crazyflie-scripts-cflib')
 from utils.mocap_thread import MocapThread
@@ -35,6 +36,26 @@ mocap_thread = MocapThread(mocap_system_type, host_name, rigid_body_name)
 
 running = True
 
+def moveLQR(cf: Crazyflie):
+    cf.param.set_value('ILBC.nominal_controller', '2')
+    time.sleep(0.1)
+
+    for _ in range(30):
+        cf.commander.send_position_setpoint(0.0, 0.0, 1.5, 0)
+        time.sleep(0.1)
+
+def movePID(cf: Crazyflie, x, y, z, roll, pitch, yaw):
+    cf.param.set_value('ILBC.nominal_controller', '1')
+    time.sleep(0.1)
+
+    for _ in range(50):
+        cf.commander.send_position_setpoint(x, y, z, np.rad2deg(yaw))
+        time.sleep(0.1)
+    
+    for _ in range(2):
+        cf.commander.send_zdistance_setpoint(np.rad2deg(roll), np.rad2deg(pitch), 0.0, z)
+        time.sleep(0.1)
+
 with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     cf = scf.cf
 
@@ -57,7 +78,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         cf.param.set_value('usd.logging', '1')
 
         # Choose automatic or manual control
-        print('Press "a" for automatic control or "m" for manual control: ', end='', flush=True)
+        print('Press "a" for automatic control, "m" for manual control, or "d" for data collection: ', end='', flush=True)
         control_mode = keyboard.read_key()
         time.sleep(0.1)
         print()
@@ -112,6 +133,16 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
                 cf.commander.send_position_setpoint(0.0, 0.0, 0.2, 0)
                 time.sleep(0.1)
             
+            cf.loc.send_emergency_stop()
+
+        # Data collection
+        elif control_mode == 'd':
+            movePID(cf, 0.0, 0.0, 1.5, 0.0, 0.0, 0.0)
+            # movePID(cf, 1.5, 1.0, 1.22767688, 0.6416852, 0.64189086, -0.83403259)
+            movePID(cf, -0.12187308, 0.42457685, 1.28, -0.75167334, 0.02630576, -1.61236867)
+            # movePID(cf, 0.0, 0.0, 1.5, 0.0, 0.0, 0.0)
+            moveLQR(cf)
+            movePID(cf, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0)
             cf.loc.send_emergency_stop()
 
         # Manual control
