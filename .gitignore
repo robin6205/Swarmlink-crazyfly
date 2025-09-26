@@ -4,4 +4,6 @@ cache/
 *.csv
 *.txt
 
+*.egg-info
+
 !requirements.txt
