@@ -1,0 +1,412 @@
+1758852115.942019, DEBUG, Updated parameter [radiotest.channel]
+1758852115.947297, DEBUG, Updated parameter [radiotest.power]
+1758852115.950562, DEBUG, Updated parameter [radiotest.contwave]
+1758852115.953668, DEBUG, Updated parameter [deck.bcActiveMarker]
+1758852115.957639, DEBUG, Updated parameter [deck.bcAI]
+1758852115.960666, DEBUG, Updated parameter [deck.bcBuzzer]
+1758852115.964912, DEBUG, Updated parameter [deck.bcFlow]
+1758852115.968094, DEBUG, Updated parameter [deck.bcFlow2]
+1758852115.971438, DEBUG, Updated parameter [deck.bcLedRing]
+1758852115.974537, DEBUG, Updated parameter [deck.bcLighthouse4]
+1758852115.978484, DEBUG, Updated parameter [deck.bcDWM1000]
+1758852115.981562, DEBUG, Updated parameter [deck.bcLoco]
+1758852115.984833, DEBUG, Updated parameter [deck.bcMultiranger]
+1758852115.988034, DEBUG, Updated parameter [deck.bcOA]
+1758852115.992167, DEBUG, Updated parameter [deck.bcUSD]
+1758852115.995355, DEBUG, Updated parameter [deck.bcZRanger]
+1758852115.998538, DEBUG, Updated parameter [deck.bcZRanger2]
+1758852116.001716, DEBUG, Updated parameter [activeMarker.front]
+1758852116.005825, DEBUG, Updated parameter [activeMarker.back]
+1758852116.009136, DEBUG, Updated parameter [activeMarker.left]
+1758852116.012519, DEBUG, Updated parameter [activeMarker.right]
+1758852116.015966, DEBUG, Updated parameter [activeMarker.mode]
+1758852116.020219, DEBUG, Updated parameter [activeMarker.poll]
+1758852116.023396, DEBUG, Updated parameter [motion.disable]
+1758852116.027752, DEBUG, Updated parameter [motion.adaptive]
+1758852116.032165, DEBUG, Updated parameter [motion.flowStdFixed]
+1758852116.035420, DEBUG, Updated parameter [system.highlight]
+1758852116.038802, DEBUG, Updated parameter [system.storageStats]
+1758852116.041880, DEBUG, Updated parameter [system.storageReformat]
+1758852116.045790, DEBUG, Updated parameter [system.taskDump]
+1758852116.048966, DEBUG, Updated parameter [system.selftestPassed]
+1758852116.052554, DEBUG, Updated parameter [system.assertInfo]
+1758852116.055693, DEBUG, Updated parameter [system.testLogParam]
+1758852116.059880, DEBUG, Updated parameter [system.doAssert]
+1758852116.062992, DEBUG, Updated parameter [ring.effect]
+1758852116.066249, DEBUG, Updated parameter [ring.neffect]
+1758852116.069430, DEBUG, Updated parameter [ring.solidRed]
+1758852116.073255, DEBUG, Updated parameter [ring.solidGreen]
+1758852116.077419, DEBUG, Updated parameter [ring.solidBlue]
+1758852116.080632, DEBUG, Updated parameter [ring.headlightEnable]
+1758852116.084634, DEBUG, Updated parameter [ring.emptyCharge]
+1758852116.087861, DEBUG, Updated parameter [ring.fullCharge]
+1758852116.091922, DEBUG, Updated parameter [ring.fadeColor]
+1758852116.094990, DEBUG, Updated parameter [ring.fadeTime]
+1758852116.099220, DEBUG, Updated parameter [loco.mode]
+1758852116.102441, DEBUG, Updated parameter [tdoa2.stddev]
+1758852116.105632, DEBUG, Updated parameter [tdoa3.stddev]
+1758852116.108932, DEBUG, Updated parameter [multiranger.filterMask]
+1758852116.112249, DEBUG, Updated parameter [usd.canLog]
+1758852116.115595, DEBUG, Updated parameter [usd.logging]
+1758852116.121070, DEBUG, Updated parameter [led.bitmask]
+1758852116.124585, DEBUG, Updated parameter [motorPowerSet.enable]
+1758852116.127855, DEBUG, Updated parameter [motorPowerSet.m1]
+1758852116.131986, DEBUG, Updated parameter [motorPowerSet.m2]
+1758852116.135176, DEBUG, Updated parameter [motorPowerSet.m3]
+1758852116.139461, DEBUG, Updated parameter [motorPowerSet.m4]
+1758852116.142913, DEBUG, Updated parameter [pm.lowVoltage]
+1758852116.146082, DEBUG, Updated parameter [pm.criticalLowVoltage]
+1758852116.149399, DEBUG, Updated parameter [imu_sensors.BMP3XX]
+1758852116.153162, DEBUG, Updated parameter [imu_sensors.imuPhi]
+1758852116.156822, DEBUG, Updated parameter [imu_sensors.imuTheta]
+1758852116.160048, DEBUG, Updated parameter [imu_sensors.imuPsi]
+1758852116.164218, DEBUG, Updated parameter [syslink.probe]
+1758852116.167455, DEBUG, Updated parameter [usec.reset]
+1758852116.170873, DEBUG, Updated parameter [colAv.enable]
+1758852116.173956, DEBUG, Updated parameter [colAv.ellipsoidX]
+1758852116.178982, DEBUG, Updated parameter [colAv.ellipsoidY]
+1758852116.182180, DEBUG, Updated parameter [colAv.ellipsoidZ]
+1758852116.186739, DEBUG, Updated parameter [colAv.bboxMinX]
+1758852116.191047, DEBUG, Updated parameter [colAv.bboxMinY]
+1758852116.194586, DEBUG, Updated parameter [colAv.bboxMinZ]
+1758852116.199132, DEBUG, Updated parameter [colAv.bboxMaxX]
+1758852116.202725, DEBUG, Updated parameter [colAv.bboxMaxY]
+1758852116.206158, DEBUG, Updated parameter [colAv.bboxMaxZ]
+1758852116.209311, DEBUG, Updated parameter [colAv.horizon]
+1758852116.212526, DEBUG, Updated parameter [colAv.maxSpeed]
+1758852116.215629, DEBUG, Updated parameter [colAv.sidestepThrsh]
+1758852116.220955, DEBUG, Updated parameter [colAv.maxPeerLocAge]
+1758852116.225051, DEBUG, Updated parameter [colAv.vorTol]
+1758852116.228234, DEBUG, Updated parameter [colAv.vorIters]
+1758852116.233295, DEBUG, Updated parameter [commander.enHighLevel]
+1758852116.237588, DEBUG, Updated parameter [cppm.rateRoll]
+1758852116.240544, DEBUG, Updated parameter [cppm.ratePitch]
+1758852116.244624, DEBUG, Updated parameter [cppm.angPitch]
+1758852116.247704, DEBUG, Updated parameter [cppm.angRoll]
+1758852116.251166, DEBUG, Updated parameter [cppm.rateYaw]
+1758852116.255007, DEBUG, Updated parameter [hlCommander.vtoff]
+1758852116.260562, DEBUG, Updated parameter [hlCommander.vland]
+1758852116.264708, DEBUG, Updated parameter [hlCommander.groupmask]
+1758852116.268052, DEBUG, Updated parameter [flightmode.althold]
+1758852116.272005, DEBUG, Updated parameter [flightmode.poshold]
+1758852116.275114, DEBUG, Updated parameter [flightmode.posSet]
+1758852116.278331, DEBUG, Updated parameter [flightmode.yawMode]
+1758852116.281406, DEBUG, Updated parameter [flightmode.stabModeRoll]
+1758852116.285451, DEBUG, Updated parameter [flightmode.stabModePitch]
+1758852116.288617, DEBUG, Updated parameter [flightmode.stabModeYaw]
+1758852116.292959, DEBUG, Updated parameter [locSrv.enRangeStreamFP32]
+1758852116.296340, DEBUG, Updated parameter [locSrv.enLhAngleStream]
+1758852116.300718, DEBUG, Updated parameter [locSrv.extPosStdDev]
+1758852116.304724, DEBUG, Updated parameter [locSrv.extQuatStdDev]
+1758852116.308556, DEBUG, Updated parameter [crtpsrv.echoDelay]
+1758852116.313583, DEBUG, Updated parameter [health.startPropTest]
+1758852116.317611, DEBUG, Updated parameter [health.startBatTest]
+1758852116.321007, DEBUG, Updated parameter [health.propTestPWMRatio]
+1758852116.325104, DEBUG, Updated parameter [health.batTestPWMRatio]
+1758852116.328340, DEBUG, Updated parameter [kalman.maxPos]
+1758852116.333346, DEBUG, Updated parameter [kalman.maxVel]
+1758852116.337560, DEBUG, Updated parameter [kalman.resetEstimation]
+1758852116.340935, DEBUG, Updated parameter [kalman.robustTdoa]
+1758852116.344938, DEBUG, Updated parameter [kalman.robustTwr]
+1758852116.348282, DEBUG, Updated parameter [kalman.pNAcc_xy]
+1758852116.352444, DEBUG, Updated parameter [kalman.pNAcc_z]
+1758852116.355533, DEBUG, Updated parameter [kalman.pNVel]
+1758852116.358963, DEBUG, Updated parameter [kalman.pNPos]
+1758852116.362135, DEBUG, Updated parameter [kalman.pNAtt]
+1758852116.366580, DEBUG, Updated parameter [kalman.mNBaro]
+1758852116.370246, DEBUG, Updated parameter [kalman.mNGyro_rollpitch]
+1758852116.373663, DEBUG, Updated parameter [kalman.mNGyro_yaw]
+1758852116.376800, DEBUG, Updated parameter [kalman.initialX]
+1758852116.380692, DEBUG, Updated parameter [kalman.initialY]
+1758852116.384775, DEBUG, Updated parameter [kalman.initialZ]
+1758852116.387932, DEBUG, Updated parameter [kalman.initialYaw]
+1758852116.391327, DEBUG, Updated parameter [memTst.resetW]
+1758852116.394496, DEBUG, Updated parameter [powerDist.idleThrust]
+1758852116.397558, DEBUG, Updated parameter [powerDist.maxThrust]
+1758852116.400912, DEBUG, Updated parameter [powerDist.leftMotorTrim]
+1758852116.404943, DEBUG, Updated parameter [powerDist.rightMotorTrim]
+1758852116.408134, DEBUG, Updated parameter [powerDist.leftServoTrim]
+1758852116.412164, DEBUG, Updated parameter [powerDist.rightServoTrim]
+1758852116.415375, DEBUG, Updated parameter [sensfusion6.kp]
+1758852116.418717, DEBUG, Updated parameter [sensfusion6.ki]
+1758852116.421929, DEBUG, Updated parameter [sensfusion6.baseZacc]
+1758852116.426178, DEBUG, Updated parameter [sound.effect]
+1758852116.429282, DEBUG, Updated parameter [sound.neffect]
+1758852116.432699, DEBUG, Updated parameter [sound.freq]
+1758852116.436090, DEBUG, Updated parameter [stabilizer.runTest]
+1758852116.442126, DEBUG, Updated parameter [stabilizer.estimator]
+1758852116.446172, DEBUG, Updated parameter [stabilizer.controller]
+1758852116.449663, DEBUG, Updated parameter [stabilizer.stop]
+1758852116.453475, DEBUG, Updated parameter [supervisor.infdmp]
+1758852116.457631, DEBUG, Updated parameter [supervisor.prefltTimeout]
+1758852116.461123, DEBUG, Updated parameter [supervisor.landedTimeout]
+1758852116.464633, DEBUG, Updated parameter [supervisor.tmblChckEn]
+1758852116.467681, DEBUG, Updated parameter [cpu.flash]
+1758852116.471123, DEBUG, Updated parameter [cpu.id0]
+1758852116.474291, DEBUG, Updated parameter [cpu.id1]
+1758852116.478380, DEBUG, Updated parameter [cpu.id2]
+1758852116.481458, DEBUG, Updated parameter [tdoaEngine.logId]
+1758852116.484999, DEBUG, Updated parameter [tdoaEngine.logOthrId]
+1758852116.488159, DEBUG, Updated parameter [tdoaEngine.matchAlgo]
+1758852116.492248, DEBUG, Updated parameter [lighthouse.method]
+1758852116.495351, DEBUG, Updated parameter [lighthouse.bsCalibReset]
+1758852116.498587, DEBUG, Updated parameter [lighthouse.systemType]
+1758852116.501745, DEBUG, Updated parameter [lighthouse.bsAvailable]
+1758852116.506502, DEBUG, Updated parameter [lighthouse.sweepStd]
+1758852116.509696, DEBUG, Updated parameter [lighthouse.sweepStd2]
+1758852116.514729, DEBUG, Updated parameter [lighthouse.enLhRawStream]
+1758852116.519372, DEBUG, Updated parameter [lighthouse.lh2maxRate]
+1758852116.522964, DEBUG, Updated parameter [pid_rate.roll_kp]
+1758852116.526370, DEBUG, Updated parameter [pid_rate.roll_ki]
+1758852116.529737, DEBUG, Updated parameter [pid_rate.roll_kd]
+1758852116.533927, DEBUG, Updated parameter [pid_rate.roll_kff]
+1758852116.537299, DEBUG, Updated parameter [pid_rate.pitch_kp]
+1758852116.540676, DEBUG, Updated parameter [pid_rate.pitch_ki]
+1758852116.544068, DEBUG, Updated parameter [pid_rate.pitch_kd]
+1758852116.547322, DEBUG, Updated parameter [pid_rate.pitch_kff]
+1758852116.550877, DEBUG, Updated parameter [pid_rate.yaw_kp]
+1758852116.554768, DEBUG, Updated parameter [pid_rate.yaw_ki]
+1758852116.558974, DEBUG, Updated parameter [pid_rate.yaw_kd]
+1758852116.562071, DEBUG, Updated parameter [pid_rate.yaw_kff]
+1758852116.566276, DEBUG, Updated parameter [pid_rate.rateFiltEn]
+1758852116.569595, DEBUG, Updated parameter [pid_rate.omxFiltCut]
+1758852116.573607, DEBUG, Updated parameter [pid_rate.omyFiltCut]
+1758852116.576972, DEBUG, Updated parameter [pid_rate.omzFiltCut]
+1758852116.580186, DEBUG, Updated parameter [pid_attitude.roll_kp]
+1758852116.584349, DEBUG, Updated parameter [pid_attitude.roll_ki]
+1758852116.587468, DEBUG, Updated parameter [pid_attitude.roll_kd]
+1758852116.591774, DEBUG, Updated parameter [pid_attitude.roll_kff]
+1758852116.595006, DEBUG, Updated parameter [pid_attitude.pitch_kp]
+1758852116.599060, DEBUG, Updated parameter [pid_attitude.pitch_ki]
+1758852116.602553, DEBUG, Updated parameter [pid_attitude.pitch_kd]
+1758852116.606566, DEBUG, Updated parameter [pid_attitude.pitch_kff]
+1758852116.610838, DEBUG, Updated parameter [pid_attitude.yaw_kp]
+1758852116.614081, DEBUG, Updated parameter [pid_attitude.yaw_ki]
+1758852116.618333, DEBUG, Updated parameter [pid_attitude.yaw_kd]
+1758852116.621348, DEBUG, Updated parameter [pid_attitude.yaw_kff]
+1758852116.625477, DEBUG, Updated parameter [pid_attitude.yawMaxDelta]
+1758852116.628463, DEBUG, Updated parameter [pid_attitude.attFiltEn]
+1758852116.632696, DEBUG, Updated parameter [pid_attitude.attFiltCut]
+1758852116.635868, DEBUG, Updated parameter [ctrlINDI.thrust_threshold]
+1758852116.641064, DEBUG, Updated parameter [ctrlINDI.bound_ctrl_input]
+1758852116.645057, DEBUG, Updated parameter [ctrlINDI.g1_p]
+1758852116.649213, DEBUG, Updated parameter [ctrlINDI.g1_q]
+1758852116.654154, DEBUG, Updated parameter [ctrlINDI.g1_r]
+1758852116.658560, DEBUG, Updated parameter [ctrlINDI.g2]
+1758852116.661682, DEBUG, Updated parameter [ctrlINDI.ref_err_p]
+1758852116.665012, DEBUG, Updated parameter [ctrlINDI.ref_err_q]
+1758852116.668208, DEBUG, Updated parameter [ctrlINDI.ref_err_r]
+1758852116.672264, DEBUG, Updated parameter [ctrlINDI.ref_rate_p]
+1758852116.675563, DEBUG, Updated parameter [ctrlINDI.ref_rate_q]
+1758852116.678806, DEBUG, Updated parameter [ctrlINDI.ref_rate_r]
+1758852116.682043, DEBUG, Updated parameter [ctrlINDI.act_dyn_p]
+1758852116.686141, DEBUG, Updated parameter [ctrlINDI.act_dyn_q]
+1758852116.689182, DEBUG, Updated parameter [ctrlINDI.act_dyn_r]
+1758852116.693987, DEBUG, Updated parameter [ctrlINDI.filt_cutoff]
+1758852116.697204, DEBUG, Updated parameter [ctrlINDI.filt_cutoff_r]
+1758852116.701503, DEBUG, Updated parameter [ctrlINDI.outerLoopActive]
+1758852116.705662, DEBUG, Updated parameter [ctrlMel.kp_xy]
+1758852116.708623, DEBUG, Updated parameter [ctrlMel.kd_xy]
+1758852116.712616, DEBUG, Updated parameter [ctrlMel.ki_xy]
+1758852116.715860, DEBUG, Updated parameter [ctrlMel.i_range_xy]
+1758852116.719167, DEBUG, Updated parameter [ctrlMel.kp_z]
+1758852116.723319, DEBUG, Updated parameter [ctrlMel.kd_z]
+1758852116.726704, DEBUG, Updated parameter [ctrlMel.ki_z]
+1758852116.730728, DEBUG, Updated parameter [ctrlMel.i_range_z]
+1758852116.734453, DEBUG, Updated parameter [ctrlMel.mass]
+1758852116.738615, DEBUG, Updated parameter [ctrlMel.massThrust]
+1758852116.741773, DEBUG, Updated parameter [ctrlMel.kR_xy]
+1758852116.746347, DEBUG, Updated parameter [ctrlMel.kR_z]
+1758852116.750148, DEBUG, Updated parameter [ctrlMel.kw_xy]
+1758852116.753977, DEBUG, Updated parameter [ctrlMel.kw_z]
+1758852116.758413, DEBUG, Updated parameter [ctrlMel.ki_m_xy]
+1758852116.761553, DEBUG, Updated parameter [ctrlMel.ki_m_z]
+1758852116.765470, DEBUG, Updated parameter [ctrlMel.kd_omega_rp]
+1758852116.768760, DEBUG, Updated parameter [ctrlMel.i_range_m_xy]
+1758852116.774401, DEBUG, Updated parameter [ctrlMel.i_range_m_z]
+1758852116.777979, DEBUG, Updated parameter [ctrlAtt.tau_xy]
+1758852116.781781, DEBUG, Updated parameter [ctrlAtt.zeta_xy]
+1758852116.785196, DEBUG, Updated parameter [ctrlAtt.tau_z]
+1758852116.788400, DEBUG, Updated parameter [ctrlAtt.zeta_z]
+1758852116.792425, DEBUG, Updated parameter [ctrlAtt.tau_rp]
+1758852116.795652, DEBUG, Updated parameter [ctrlAtt.mixing_factor]
+1758852116.799608, DEBUG, Updated parameter [ctrlAtt.coll_fairness]
+1758852116.803190, DEBUG, Updated parameter [posCtrlIndi.K_xi_x]
+1758852116.806568, DEBUG, Updated parameter [posCtrlIndi.K_xi_y]
+1758852116.809727, DEBUG, Updated parameter [posCtrlIndi.K_xi_z]
+1758852116.813719, DEBUG, Updated parameter [posCtrlIndi.K_dxi_x]
+1758852116.816919, DEBUG, Updated parameter [posCtrlIndi.K_dxi_y]
+1758852116.820863, DEBUG, Updated parameter [posCtrlIndi.K_dxi_z]
+1758852116.824764, DEBUG, Updated parameter [posCtrlIndi.pq_clamping]
+1758852116.828179, DEBUG, Updated parameter [posCtlPid.xKp]
+1758852116.832994, DEBUG, Updated parameter [posCtlPid.xKi]
+1758852116.836314, DEBUG, Updated parameter [posCtlPid.xKd]
+1758852116.839520, DEBUG, Updated parameter [posCtlPid.xKff]
+1758852116.842613, DEBUG, Updated parameter [posCtlPid.yKp]
+1758852116.846789, DEBUG, Updated parameter [posCtlPid.yKi]
+1758852116.850036, DEBUG, Updated parameter [posCtlPid.yKd]
+1758852116.853841, DEBUG, Updated parameter [posCtlPid.yKff]
+1758852116.857767, DEBUG, Updated parameter [posCtlPid.zKp]
+1758852116.860812, DEBUG, Updated parameter [posCtlPid.zKi]
+1758852116.864975, DEBUG, Updated parameter [posCtlPid.zKd]
+1758852116.868166, DEBUG, Updated parameter [posCtlPid.zKff]
+1758852116.872203, DEBUG, Updated parameter [posCtlPid.thrustBase]
+1758852116.875353, DEBUG, Updated parameter [posCtlPid.thrustMin]
+1758852116.879527, DEBUG, Updated parameter [posCtlPid.rLimit]
+1758852116.882773, DEBUG, Updated parameter [posCtlPid.pLimit]
+1758852116.886551, DEBUG, Updated parameter [posCtlPid.xVelMax]
+1758852116.889965, DEBUG, Updated parameter [posCtlPid.yVelMax]
+1758852116.893779, DEBUG, Updated parameter [posCtlPid.zVelMax]
+1758852116.897723, DEBUG, Updated parameter [velCtlPid.vxKp]
+1758852116.900807, DEBUG, Updated parameter [velCtlPid.vxKi]
+1758852116.904904, DEBUG, Updated parameter [velCtlPid.vxKd]
+1758852116.908269, DEBUG, Updated parameter [velCtlPid.vxKFF]
+1758852116.912200, DEBUG, Updated parameter [velCtlPid.vyKp]
+1758852116.915289, DEBUG, Updated parameter [velCtlPid.vyKi]
+1758852116.919483, DEBUG, Updated parameter [velCtlPid.vyKd]
+1758852116.922793, DEBUG, Updated parameter [velCtlPid.vyKFF]
+1758852116.926743, DEBUG, Updated parameter [velCtlPid.vzKp]
+1758852116.930868, DEBUG, Updated parameter [velCtlPid.vzKi]
+1758852116.934069, DEBUG, Updated parameter [velCtlPid.vzKd]
+1758852116.938039, DEBUG, Updated parameter [velCtlPid.vzKFF]
+1758852116.942342, DEBUG, Updated parameter [ctrlLee.KR_x]
+1758852116.946461, DEBUG, Updated parameter [ctrlLee.KR_y]
+1758852116.949689, DEBUG, Updated parameter [ctrlLee.KR_z]
+1758852116.953744, DEBUG, Updated parameter [ctrlLee.KI_x]
+1758852116.957830, DEBUG, Updated parameter [ctrlLee.KI_y]
+1758852116.961021, DEBUG, Updated parameter [ctrlLee.KI_z]
+1758852116.965028, DEBUG, Updated parameter [ctrlLee.Kw_x]
+1758852116.968271, DEBUG, Updated parameter [ctrlLee.Kw_y]
+1758852116.972386, DEBUG, Updated parameter [ctrlLee.Kw_z]
+1758852116.975788, DEBUG, Updated parameter [ctrlLee.J_x]
+1758852116.979036, DEBUG, Updated parameter [ctrlLee.J_y]
+1758852116.982160, DEBUG, Updated parameter [ctrlLee.J_z]
+1758852116.987117, DEBUG, Updated parameter [ctrlLee.Kpos_Px]
+1758852116.991158, DEBUG, Updated parameter [ctrlLee.Kpos_Py]
+1758852116.994403, DEBUG, Updated parameter [ctrlLee.Kpos_Pz]
+1758852116.998530, DEBUG, Updated parameter [ctrlLee.Kpos_P_limit]
+1758852117.001730, DEBUG, Updated parameter [ctrlLee.Kpos_Dx]
+1758852117.004973, DEBUG, Updated parameter [ctrlLee.Kpos_Dy]
+1758852117.008111, DEBUG, Updated parameter [ctrlLee.Kpos_Dz]
+1758852117.012317, DEBUG, Updated parameter [ctrlLee.Kpos_D_limit]
+1758852117.015924, DEBUG, Updated parameter [ctrlLee.Kpos_Ix]
+1758852117.019794, DEBUG, Updated parameter [ctrlLee.Kpos_Iy]
+1758852117.023141, DEBUG, Updated parameter [ctrlLee.Kpos_Iz]
+1758852117.026490, DEBUG, Updated parameter [ctrlLee.Kpos_I_limit]
+1758852117.030019, DEBUG, Updated parameter [ctrlLee.mass]
+1758852117.033835, DEBUG, Updated parameter [ctrlLQR.lqr_mode]
+1758852117.037188, DEBUG, Updated parameter [ctrlLQR.flap_mode]
+1758852117.041096, DEBUG, Updated parameter [ctrlLQR.flap_hz]
+1758852117.044446, DEBUG, Updated parameter [ctrlLQR.flap_a]
+1758852117.047579, DEBUG, Updated parameter [ctrlLQR.flap_filter]
+1758852117.051574, DEBUG, Updated parameter [posEstAlt.estAlphaAsl]
+1758852117.054708, DEBUG, Updated parameter [posEstAlt.estAlphaZr]
+1758852117.059051, DEBUG, Updated parameter [posEstAlt.velFactor]
+1758852117.062061, DEBUG, Updated parameter [posEstAlt.velZAlpha]
+1758852117.065360, DEBUG, Updated parameter [posEstAlt.vAccDeadband]
+1758852117.068520, DEBUG, Updated parameter [firmware.revision0]
+1758852117.073184, DEBUG, Updated parameter [firmware.revision1]
+1758852117.076459, DEBUG, Updated parameter [firmware.modified]
+1758852117.076531, INFO, All parameters updated
+1758852117.076582, INFO, Callback->Connection completed [radio://0/80/2M/E7E7E7E7B2]
+1758852117.076777, INFO, stabilizer.estimator = 2
+1758852117.076881, INFO, stabilizer.controller = 6
+1758852117.076965, INFO, powerDist.leftServoTrim = 75
+1758852117.077028, INFO, powerDist.rightServoTrim = 75
+1758852117.077088, INFO, powerDist.leftMotorTrim = 1.00
+1758852117.077142, INFO, powerDist.rightMotorTrim = 1.00
+1758852117.077224, INFO, ctrlLQR.flap_hz = 10.0
+1758852117.077302, INFO, ctrlLQR.flap_a = 15.0
+1758852117.077476, INFO, ctrlLQR.flap_mode = 0
+1758852117.077563, INFO, ctrlLQR.flap_filter = 0
+1758852117.077607, INFO, usd.logging = 1
+1758852117.079724, DEBUG, Updated parameter [stabilizer.estimator]
+1758852117.083210, DEBUG, Updated parameter [stabilizer.controller]
+1758852117.087768, DEBUG, Updated parameter [powerDist.leftServoTrim]
+1758852117.091621, DEBUG, Updated parameter [powerDist.rightServoTrim]
+1758852117.094797, DEBUG, Updated parameter [powerDist.leftMotorTrim]
+1758852117.098771, DEBUG, Updated parameter [powerDist.rightMotorTrim]
+1758852117.102067, DEBUG, Updated parameter [ctrlLQR.flap_hz]
+1758852117.105999, DEBUG, Updated parameter [ctrlLQR.flap_a]
+1758852117.109094, DEBUG, Updated parameter [ctrlLQR.flap_mode]
+1758852117.113091, DEBUG, Updated parameter [ctrlLQR.flap_filter]
+1758852117.116055, DEBUG, Updated parameter [usd.logging]
+1758852117.119577, DEBUG, Updated parameter [kalman.resetEstimation]
+1758852117.178122, DEBUG, Adding kalman.varPX with id=544 and type=0x77
+1758852117.178192, DEBUG, Adding kalman.varPY with id=545 and type=0x77
+1758852117.178222, DEBUG, Adding kalman.varPZ with id=546 and type=0x77
+1758852117.178300, DEBUG, Adding/appending log block id 1
+1758852117.178335, DEBUG, First time block is started, add block
+1758852117.180970, DEBUG, Have successfully added id=1
+1758852117.181724, DEBUG, Updated parameter [kalman.resetEstimation]
+1758852117.184234, INFO, Have successfully started logging for id=1
+1758852122.182392, DEBUG, Sending stop logging for block id=1
+1758852122.182495, DEBUG, LogEntry: Sending delete logging for block id=1
+1758852122.183101, DEBUG, Adding pm.vbat with id=89 and type=0x77
+1758852122.183640, DEBUG, Adding/appending log block id 2
+1758852122.184711, DEBUG, First time block is started, add block
+1758852122.184804, INFO, Starting user function...
+1758852122.184841, INFO, Press Ctrl+C to send emergency stop signal.
+1758852122.184889, INFO, Initial mocap position: x=-0.07995851337909698, y=-0.9426604509353638, z=0.8336027264595032
+1758852122.185591, INFO, Have successfully stopped logging for id=1
+1758852122.186228, INFO, Arming...
+1758852122.186437, INFO, Have successfully deleted id=1
+1758852122.186590, INFO, Arming complete.
+1758852122.188718, DEBUG, Have successfully added id=2
+1758852122.192911, INFO, Have successfully started logging for id=2
+1758852122.224321, INFO, [CONSOLE] SUPST: Enter Pre-flight checks
+1758852122.225445, INFO, [CONSOLE]  passed -> Ready to fly
+
+1758852122.226389, INFO, [CONSOLE] SUP: Ready to fly
+
+1758852122.263741, INFO, [CONSOLE] SUPST: Enter Ready to fly -> F
+1758852122.264520, INFO, [CONSOLE] lying
+
+1758852123.186827, INFO, Taking off...
+1758852124.187047, INFO, Taking off complete.
+1758852124.189501, INFO, VBat = 15.21 V
+1758852126.187291, INFO, Go to (-1.2, 0, 1.2)...
+1758852126.189203, INFO, VBat = 15.17 V
+1758852128.187057, INFO, VBat = 15.13 V
+1758852129.187534, INFO, Go to (-1.2, 0, 1.2) complete.
+1758852130.187632, INFO, VBat = 15.13 V
+1758852132.184786, INFO, VBat = 15.11 V
+1758852133.380415, DEBUG, Updated parameter [ctrlLQR.flap_mode]
+1758852134.184337, INFO, VBat = 15.11 V
+1758852136.182765, INFO, VBat = 15.05 V
+1758852137.972254, DEBUG, Updated parameter [ctrlLQR.flap_filter]
+1758852138.181682, INFO, VBat = 15.05 V
+1758852140.180665, INFO, VBat = 15.03 V
+1758852142.180144, INFO, VBat = 15.01 V
+1758852144.178371, INFO, VBat = 15.03 V
+1758852146.176703, INFO, VBat = 15.01 V
+1758852146.392454, INFO, Emergency stop...
+1758852146.392829, INFO, Emergency stop complete. Reboot required.
+1758852146.394917, DEBUG, Updated parameter [usd.logging]
+1758852146.402007, INFO, [CONSOLE] SUPST: Enter Flying -> Excepti
+1758852146.403024, INFO, [CONSOLE] on, free fall
+
+1758852146.419635, INFO, [CONSOLE] uSD: Wrote 292836 B to: log04 
+1758852146.420671, INFO, [CONSOLE] (2924 of 2924 events)
+
+1758852146.442260, INFO, [CONSOLE] SUPST: Enter Exception, free f
+1758852146.443209, INFO, [CONSOLE] all -> Locked
+
+1758852146.444144, INFO, [CONSOLE] SUP: Locked, reboot required
+
+1758852147.153692, INFO, [CONSOLE] ESTKALMAN: State out of bounds
+1758852147.154466, INFO, [CONSOLE] , resetting
+
+1758852148.175488, INFO, VBat = 15.25 V
+1758852149.204662, INFO, KeyboardInterrupt was detected!
+1758852149.204732, INFO, Emergency stop...
+1758852149.204788, INFO, Emergency stop complete. Reboot required.
+1758852149.204825, INFO, Setting usd.logging to 0.
+1758852149.209825, DEBUG, Updated parameter [usd.logging]
+1758852150.174276, INFO, VBat = 15.29 V
+1758852150.205034, INFO, Done setting usd.logging to 0.
+1758852150.205099, INFO, Done writing to csv.
+1758852150.205139, INFO, Closing link
+1758852150.205560, DEBUG, Removing callback on port [2] to [<bound method _ParamUpdater._new_packet_cb of <_ParamUpdater(ParamUpdaterThread, started daemon 134161126696640)>>]
+1758852150.205827, INFO, Callback->Disconnected from [radio://0/80/2M/E7E7E7E7B2]
+1758852150.319471, INFO, Mocap thread closed.
