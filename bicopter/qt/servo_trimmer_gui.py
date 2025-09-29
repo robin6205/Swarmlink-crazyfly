@@ -158,14 +158,14 @@ class Form(QDialog):
         # print(f"Left servo: {value}")
         # Only send to Crazyflie if connected
         if self.crazyflie_worker and self.crazyflie_worker.isRunning():
-            self.crazyflie_worker.set_parameter('bideck.left_servo_trim', value)
+            self.crazyflie_worker.set_parameter('powerDist.leftServoTrim', value)
 
     def right_spinbox_changed(self):
         value = self.right_spinbox.value()
         # print(f"Right servo: {value}")
         # Only send to Crazyflie if connected
         if self.crazyflie_worker and self.crazyflie_worker.isRunning():
-            self.crazyflie_worker.set_parameter('bideck.right_servo_trim', value)
+            self.crazyflie_worker.set_parameter('powerDist.rightServoTrim', value)
         
     def connect_to_crazyflie(self):
         uri = self.edit_uri.text()
