@@ -94,7 +94,6 @@ aeroWrenchTauZAvg = np.pad(np.convolve(aeroWrenchTauZ, 1/window_size*np.ones(win
 aeroWrenchFXAvg = np.pad(np.convolve(aeroWrenchFX, 1/window_size*np.ones(window_size), 'valid'), (window_size-1,0))
 aeroWrenchFZAvg = np.pad(np.convolve(aeroWrenchFZ, 1/window_size*np.ones(window_size), 'valid'), (window_size-1,0))
 
-
 # create a time axis, in seconds, with 0 corresponding to the first recording value
 log_df['time'] = (log_df['ctrlLQR.tick'] - log_df.loc[0, 'ctrlLQR.tick']) / 1000.0
 # create a plot of the 12 states, modes, and control inputs
@@ -105,7 +104,7 @@ axs[0].plot(log_df['time'], log_df['ctrlLQR.px'], label='px')
 axs[0].plot(log_df['time'], log_df['ctrlLQR.py'], label='py')
 axs[0].plot(log_df['time'], log_df['ctrlLQR.pz'], label='pz')
 axs[0].plot(log_df['time'], log_df['ctrlLQR.avgX'], label='avgX')
-axs[0].legend(loc='right')
+axs[0].legend(loc='upper left')
 axs[0].grid()
 axs[0].set_title('Positions')
 axs[0].set_ylabel('Position (m)')
@@ -114,7 +113,7 @@ axs[1].plot(log_df['time'], log_df['ctrlLQR.vx'], label='vx')
 axs[1].plot(log_df['time'], log_df['ctrlLQR.vy'], label='vy')
 axs[1].plot(log_df['time'], log_df['ctrlLQR.vz'], label='vz')
 axs[1].plot(log_df['time'], log_df['ctrlLQR.avgVx'], label='avgVx')
-axs[1].legend(loc='right')
+axs[1].legend(loc='upper left')
 axs[1].grid()
 axs[1].set_title('Velocities')
 axs[1].set_ylabel('Velocity (m/s)')
@@ -123,7 +122,7 @@ axs[2].plot(log_df['time'], log_df['ctrlLQR.roll'], label='roll')
 axs[2].plot(log_df['time'], log_df['ctrlLQR.pitch'], label='pitch')
 axs[2].plot(log_df['time'], log_df['ctrlLQR.yaw'], label='yaw')
 axs[2].plot(log_df['time'], log_df['ctrlLQR.avgPitch'], label='avgPitch')
-axs[2].legend(loc='right')
+axs[2].legend(loc='upper left')
 axs[2].grid()
 axs[2].set_title('Euler Angles')
 axs[2].set_ylabel('Angle (deg)')
@@ -132,7 +131,7 @@ axs[3].plot(log_df['time'], log_df['ctrlLQR.wx'], label='wx')
 axs[3].plot(log_df['time'], log_df['ctrlLQR.wy'], label='wy')
 axs[3].plot(log_df['time'], log_df['ctrlLQR.wz'], label='wz')
 axs[3].plot(log_df['time'], log_df['ctrlLQR.avgWy'], label='avgWy')
-axs[3].legend(loc='right')
+axs[3].legend(loc='upper left')
 axs[3].grid()
 axs[3].set_title('Angular Velocities')
 axs[3].set_ylabel('Anglular Velocity (deg/s)')
@@ -142,7 +141,7 @@ axs[4].plot(log_df['time'], log_df['ctrlLQR.offset'] + log_df['ctrlLQR.leftServo
 axs[4].plot(log_df['time'], log_df['ctrlLQR.offset'] + log_df['ctrlLQR.rightServo'], color=colors[4], label='right servo + offset')
 axs[4].plot(log_df['time'], log_df['ctrlLQR.leftServo'], color=colors[0], label='left servo')
 axs[4].plot(log_df['time'], log_df['ctrlLQR.rightServo'], color=colors[1], label='right servo')
-axs[4].legend(loc='right')
+axs[4].legend(loc='upper left')
 axs[4].grid()
 axs[4].set_title('(Commanded) Servo Angles')
 axs[4].set_ylabel('Angle (deg)')
@@ -151,14 +150,14 @@ axs[5].plot(log_df['time'], log_df['ctrlLQR.leftMotor'], label='left motor')
 axs[5].plot(log_df['time'], log_df['ctrlLQR.rightMotor'], label='right motor')
 axs[5].plot(log_df['time'], leftMotorAvg, label='left motor (avg)')
 axs[5].plot(log_df['time'], rightMotorAvg, label='right motor (avg)')
-axs[5].legend(loc='right')
+axs[5].legend(loc='upper left')
 axs[5].grid()
 axs[5].set_title('(Commanded) Motor Thrusts')
 axs[5].set_ylabel('Thrust (N)')
 
 axs[6].plot(log_df['time'], leftServoAvg, label='left servo (avg)')
 axs[6].plot(log_df['time'], rightServoAvg, label='right servo (avg)')
-axs[6].legend(loc='right')
+axs[6].legend(loc='upper left')
 axs[6].grid()
 axs[6].set_title('(Commanded) Cycle-Averaged Servo Input')
 axs[6].set_ylabel('Angle (deg)')
@@ -169,7 +168,7 @@ axs[7].plot(log_df['time'], aeroWrenchFX, label='f_x')
 axs[7].plot(log_df['time'], aeroWrenchFZ, label='f_z')
 axs[7].plot(log_df['time'], aeroWrenchFXAvg, label='f_x (avg)')
 axs[7].plot(log_df['time'], aeroWrenchFZAvg, label='f_z (avg)')
-axs[7].legend(loc='right')
+axs[7].legend(loc='upper left')
 axs[7].grid()
 axs[7].set_title('(Commanded) Aerodynamic Wrench Thrusts')
 axs[7].set_ylabel('Thrust (N)')
@@ -180,14 +179,14 @@ axs[8].plot(log_df['time'], aeroWrenchTauZ, label='tau_z')
 axs[8].plot(log_df['time'], aeroWrenchTauXAvg, label='tau_x (avg)')
 axs[8].plot(log_df['time'], aeroWrenchTauYAvg, label='tau_y (avg)')
 axs[8].plot(log_df['time'], aeroWrenchTauZAvg, label='tau_z (avg)')
-axs[8].legend(loc='right')
+axs[8].legend(loc='upper left')
 axs[8].grid()
 axs[8].set_title('(Commanded) Aerodynamic Wrench Torques')
 axs[8].set_ylabel('Torque (N-m)')
 
 axs[9].plot(log_df['time'], log_df['ctrlLQR.flap_filter'], label='use cycle averaging? (1 = enabled)')
 axs[9].plot(log_df['time'], log_df['ctrlLQR.flap_mode'], label='flapping mode (3 = enabled)')
-axs[9].legend(loc='right')
+axs[9].legend(loc='upper left')
 axs[9].grid()
 axs[9].set_title('Modes')
 
@@ -258,9 +257,46 @@ def reset_zoom(event):
     fig.canvas.draw_idle()
     
 reset_button.on_clicked(reset_zoom)
+
+
+# now let's create a phase portrait of the euler angle (y) vs angular velocity (wy)
+fig2, axs2 = plt.subplots(2, 2, figsize=(10, 10))
+axs2 = axs2.flatten()
+start_index = int(flap_en_index+100)
+end_index = filter_en_index
+axs2[0].plot(log_df['ctrlLQR.pitch'][start_index:end_index], log_df['ctrlLQR.wy'][start_index:end_index])
+axs2[0].grid()
+axs2[0].set_xlabel('pitch (deg)')
+axs2[0].set_ylabel('wy (deg/s)')
+axs2[0].set_title('Phase Portrait')
+
+axs2[1].plot(aeroWrenchTauY[start_index:end_index], log_df['ctrlLQR.wy'][start_index:end_index])
+axs2[1].grid()
+axs2[1].set_xlabel('Aero Wrench Torque Y-axis (N-m)')
+axs2[1].set_ylabel('wy (deg/s)')
+axs2[1].set_title('Phase Portrait')
+
+colors = np.linspace(0, 1, end_index-start_index)
+sc = axs2[2].scatter(log_df['ctrlLQR.pitch'][start_index:end_index], aeroWrenchTauY[start_index:end_index], c=colors, cmap='viridis', s=1)  # s is marker size
+fig2.colorbar(sc, ax=axs2[2], label="Index")
+axs2[2].plot(
+    log_df['ctrlLQR.pitch'][start_index:end_index],
+    aeroWrenchTauY[start_index:end_index],
+    color="lightgray",  # keep it subtle so colors stand out
+    linewidth=0.25,
+    zorder=1
+)
+axs2[2].grid()
+axs2[2].set_xlabel('pitch (deg)')
+axs2[2].set_ylabel('Aero Wrench Torque Y-axis (N-m)')
+axs2[2].set_title('Phase Portrait')
+
+axs2[3].plot(log_df['ctrlLQR.leftServo'][start_index:end_index], log_df['ctrlLQR.wy'][start_index:end_index])
+axs2[3].set_xlabel('Left Servo Angle (deg)')
+axs2[3].set_ylabel('wy (deg/s)')
+axs2[3].set_title('Phase Portrait')
+plt.tight_layout()
 plt.show()
-
-
 
 # # add the representations Tsb for each dataframe
 # for df in (redcopter_df, left_df, right_df):
