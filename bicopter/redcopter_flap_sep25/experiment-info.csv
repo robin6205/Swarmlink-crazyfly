@@ -1,0 +1,14 @@
+run, flap_freq, flap_a, averaging_length_ms, avg_pitch, avg_wy, avg_x, avg_vx, stable, notes
+00, 10, 15, 100, 1, 1, 1, 1, 0, 80 Hz cutoff frequency for gyro
+01, 10, 15, 100, 1, 0, 0, 0, 0, 80 Hz cutoff frequency for gyro
+02, 10, 15, 100, 0, 1, 1, 1, 0, 80 Hz cutoff frequency for gyro
+03, 10, 15, 100, 0, 0, 1, 0, 1, 80 Hz cutoff frequency for gyro
+04, 10, 15, 100, 0, 0, 0, 1, 1, 80 Hz cutoff frequency for gyro
+05, 10, 15, 100, 0, 1, 0, 0, 0, 80 Hz cutoff frequency for gyro
+06, 10, 15, 100, 1, 0, 0, 0, 0, 80 Hz cutoff frequency for gyro
+07, 10, 15, 100, 0, 0, 1, 1, 1, 80 Hz cutoff frequency for gyro
+08, 10, 15, 200, 1, 0, 0, 0, 0, 80 Hz cutoff frequency for gyro
+09, 10, 15, 200, 0, 1, 0, 0, 0, 80 Hz cutoff frequency for gyro
+10, 10, 15,   0, 0, 0, 0, 0, 0, set wy to zero instead of using averaging filter
+11, 10, 15,   5, 0, 1, 0, 0, 1, 80 Hz cutoff frequency for gyro
+12, 10, 15, 100, 1, 1, 1, 1, ?, 20 Hz cutoff frequency for gyro
