@@ -1,11 +1,9 @@
 import time
-import sys
 import keyboard
 import numpy as np
 
-sys.path.append('/home/jonat/crazyflie-scripts-cflib')
-from utils.mocap_thread import MocapThread
-from utils.xbox360_controller import Xbox360Controller
+from hyunlabutils.mocap_thread import MocapThread
+from hyunlabutils.xbox360_controller import Xbox360Controller
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie
@@ -28,7 +26,7 @@ uri = 'radio://0/80/2M/E7E7E7E707'
 
 # change the rigid body name to match Vicon object
 # example: 'cf05'
-rigid_body_name = 'cf05'
+rigid_body_name = 'cf07'
 
 cflib.crtp.init_drivers()
 
@@ -36,25 +34,26 @@ mocap_thread = MocapThread(mocap_system_type, host_name, rigid_body_name)
 
 running = True
 
-def moveLQR(cf: Crazyflie):
+def moveLQR(cf: Crazyflie, time_=5.0):
     cf.param.set_value('ILBC.nominal_controller', '2')
     time.sleep(0.1)
 
-    for _ in range(30):
+    for _ in range(int(time_ * 10)):
         cf.commander.send_position_setpoint(0.0, 0.0, 1.5, 0)
         time.sleep(0.1)
 
-def movePID(cf: Crazyflie, x, y, z, roll, pitch, yaw):
+def movePID(cf: Crazyflie, x, y, z, roll, pitch, yaw, time_=5.0):
     cf.param.set_value('ILBC.nominal_controller', '1')
     time.sleep(0.1)
 
-    for _ in range(50):
+    for _ in range(int(time_ * 10)):
         cf.commander.send_position_setpoint(x, y, z, np.rad2deg(yaw))
         time.sleep(0.1)
     
-    for _ in range(2):
-        cf.commander.send_zdistance_setpoint(np.rad2deg(roll), np.rad2deg(pitch), 0.0, z)
-        time.sleep(0.1)
+    if roll != 0.0 or pitch != 0.0:
+        for _ in range(2):
+            cf.commander.send_zdistance_setpoint(np.rad2deg(roll), np.rad2deg(pitch), 0.0, z)
+            time.sleep(0.1)
 
 with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     cf = scf.cf
@@ -63,9 +62,9 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     mocap_thread.cf = cf
 
     # Set parameters
-    cf.param.set_value('stabilizer.estimator', '2') # 2: Kalman
+    cf.param.set_value('stabilizer.estimator', '2') # 2: Kalman 3: UKF
     cf.param.set_value('ILBC.nominal_controller', '1') # 1: PID, 2: LQR
-    cf.param.set_value('ILBC.use_nominal', '1') # 0: learned, 1: nominal
+    cf.param.set_value('ILBC.learning_type', '0') # 0: disable, 1: linear, 2: nonlinear, 3: training
 
     reset_estimator(cf)
     
@@ -82,8 +81,6 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         control_mode = keyboard.read_key()
         time.sleep(0.1)
         print()
-
-        xbox = None
 
         # Automatic control
         if control_mode == 'a':
@@ -132,25 +129,47 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
             for i in range(30):
                 cf.commander.send_position_setpoint(0.0, 0.0, 0.2, 0)
                 time.sleep(0.1)
-            
-            cf.loc.send_emergency_stop()
+
+            # Soft stop
+            cf.commander.send_stop_setpoint()
+            time.sleep(0.1)
+            cf.commander.send_notify_setpoint_stop()
+            time.sleep(0.1)
 
         # Data collection
         elif control_mode == 'd':
+            # Takeoff to 1.5m using PID
             movePID(cf, 0.0, 0.0, 1.5, 0.0, 0.0, 0.0)
+
+            # Move to an initial condition
             # movePID(cf, 1.5, 1.0, 1.22767688, 0.6416852, 0.64189086, -0.83403259)
-            movePID(cf, -0.12187308, 0.42457685, 1.28, -0.75167334, 0.02630576, -1.61236867)
-            # movePID(cf, 0.0, 0.0, 1.5, 0.0, 0.0, 0.0)
-            moveLQR(cf)
-            movePID(cf, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0)
-            cf.loc.send_emergency_stop()
+            # movePID(cf, -0.12187308, 0.42457685, 1.28, -0.75167334, 0.02630576, -1.61236867)
+            # movePID(cf, 1.96430076, -0.67208078, 2.05307281, 0.0, 0.0, 0.59722973) # first
+            # movePID(cf, -2.34023495, 0.55846923, 2.23793568, 0.0, 0.0, 1.31310644) # second
+            # movePID(cf, 1.7650069, -1.62664269, 1.33127087, 0.0, 0.0, 0.39952312) # third
+
+            # movePID(cf, -0.5, -0.5, 1.0, 0.0, 0.0, 3.0) # definitely works
+            movePID(cf, -1.2, -0.5, 2.0, 0.0, 0.0, 3.0) # sometimes works
+            # movePID(cf, -1.5, -1.0, 1.0, 0.0, 0.0, 3.0) # doesn't work
+
+            # Go to the equilibrium with LQR
+            moveLQR(cf, time_=8.0)
+
+            # Land using PID
+            movePID(cf, 1.0, 0.0, 0.2, 0.0, 0.0, 0.0, time_=4.0)
+
+            # Soft stop
+            cf.commander.send_stop_setpoint()
+            time.sleep(0.1)
+            cf.commander.send_notify_setpoint_stop()
+            time.sleep(0.1)
 
         # Manual control
         elif control_mode == 'm':
             xbox = Xbox360Controller()
 
             def flight_controls(backward, right, down, _):
-                x = right
+                x = right + 1.5
                 y = -backward
                 z = 1 - down
                 cf.commander.send_position_setpoint(x, y, z, 0)
@@ -159,6 +178,11 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
                                       Xbox360Controller.RJ_V,
                                       Xbox360Controller.RJ_H], flight_controls)
 
+            def stop():
+                global running
+                running = False
+            xbox.add_button_press_callback(Xbox360Controller.A, stop)
+            
             def estop():
                 global running
                 running = False
@@ -171,12 +195,26 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
             # Switch to LQR nominal controller
             xbox.add_button_press_callback(Xbox360Controller.Y, lambda: cf.param.set_value('ILBC.nominal_controller', '2'))
 
+            # Switch between learning types
+            xbox.add_button_press_callback(Xbox360Controller.BACK, lambda: cf.param.set_value('ILBC.learning_type', '0'))
+            xbox.add_button_press_callback(Xbox360Controller.START, lambda: cf.param.set_value('ILBC.learning_type', '1'))
+            xbox.add_button_press_callback(Xbox360Controller.XBOX, lambda: cf.param.set_value('ILBC.learning_type', '2'))
+
             xbox.open()
             print('Ready to fly!')
 
             while running:
                 time.sleep(0.1)
-        
+            
+            xbox.close()
+            time.sleep(0.1)
+
+            # Soft stop
+            cf.commander.send_stop_setpoint()
+            time.sleep(0.1)
+            cf.commander.send_notify_setpoint_stop()
+            time.sleep(0.1)
+
         else:
             print('Invalid key. Exiting...')
             exit()
@@ -189,8 +227,5 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     # Stop logging and close log file
     cf.param.set_value('usd.logging', '0')
     time.sleep(0.1)
-
-    if xbox is not None:
-        xbox.close()
 
 mocap_thread.close()
