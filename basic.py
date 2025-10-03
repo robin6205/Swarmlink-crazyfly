@@ -1,7 +1,7 @@
 import time
 import numpy as np
 
-from utils.mocap_thread import MocapThread
+from hyunlabutils.mocap_thread import MocapThread
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie
