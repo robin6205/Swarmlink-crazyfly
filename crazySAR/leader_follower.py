@@ -2,7 +2,7 @@ import time
 import keyboard
 import csv
 import numpy as np
-import sys
+import json
 
 import cflib.crtp
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
@@ -10,10 +10,9 @@ from cflib.utils.reset_estimator import reset_estimator
 from cflib.crazyflie.log import LogConfig
 from cflib.crazyflie.syncLogger import SyncLogger
 
-sys.path.append('/home/jonat/crazyflie-scripts-cflib')
-from utils.mocap_thread import MocapThread
-from utils.xbox360_controller import Xbox360Controller
-from utils.crazySAR import CrazySAR
+from hyunlabutils.mocap_thread import MocapThread
+from hyunlabutils.xbox360_controller import Xbox360Controller
+from hyunlabutils.crazySAR import CrazySAR
 
 # Suppress warning from keyboard module
 import warnings
@@ -22,41 +21,17 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 
-CF01 = 'radio://0/80/2M/E7E7E7E701'
-CF02 = 'radio://0/80/2M/E7E7E7E702'
-CF03 = 'radio://0/80/2M/E7E7E7E703'
-CF04 = 'radio://0/80/2M/E7E7E7E704'
-CF05 = 'radio://0/80/2M/E7E7E7E705'
-CF06 = 'radio://0/80/2M/E7E7E7E706'
-BL01 = 'radio://0/80/2M/E7E7E7E711'
+# Get graph from JSON file
+with open("crazySAR/graph.json", "r") as f:
+    graphs = json.load(f)
 
-uris = {
-    CF01,
-    CF02,
-    CF03,
-    # CF04,
-    CF06,
-    # BL01,
-}
-
-mocap_threads = {
-    CF01: [MocapThread(mocap_system_type, host_name, 'cf01')],
-    CF02: [MocapThread(mocap_system_type, host_name, 'cf02')],
-    CF03: [MocapThread(mocap_system_type, host_name, 'cf05')],
-    # CF04: [MocapThread(mocap_system_type, host_name, 'cf04')],
-    # CF05: [MocapThread(mocap_system_type, host_name, 'cf05')],
-    CF06: [MocapThread(mocap_system_type, host_name, 'cf06')],
-    # BL01: [MocapThread(mocap_system_type, host_name, 'cf01')],
-}
-
-graph = { # ctrlLee2.node, ctrlLee2.parent
-    CF01: [0, 0],
-    CF02: [1, 0],
-    CF03: [3, 0],
-    CF04: [4, 3],
-    CF06: [2, 1],
-    # BL01: [0, 0],
-}
+# Initialize the set of URIs and dict of mocap threads
+initial_graph = list(graphs.values())[0]
+uris = set()
+mocap_threads = dict()
+for uri in initial_graph.keys():
+    uris.add(uri)
+    mocap_threads[uri] = [MocapThread(mocap_system_type, host_name, f'cf{uri[-2:]}')]
 
 leader_move_increment = 0.5 # m
 
@@ -90,7 +65,7 @@ def init(scf: SyncCrazyflie):
     cf.platform.send_arming_request(True)
     time.sleep(1)
 
-with CrazySAR(uris, graph) as swarm:
+with CrazySAR(uris, initial_graph) as swarm:
     # Start sending mocap data to the Crazyflies
     swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
 
@@ -187,19 +162,8 @@ with CrazySAR(uris, graph) as swarm:
         xbox.add_axis_press_callback(Xbox360Controller.DPAD_V, -1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
         xbox.add_axis_press_callback(Xbox360Controller.DPAD_H, 1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
-        xbox.add_button_press_callback(Xbox360Controller.X, lambda: swarm.send_graph({
-            CF01: [3, 0],
-            CF02: [0, 0],
-            CF03: [4, 3],
-            CF06: [1, 0],
-        }))
-
-        xbox.add_button_press_callback(Xbox360Controller.Y, lambda: swarm.send_graph({
-            CF01: [0, 0],
-            CF02: [1, 0],
-            CF03: [3, 0],
-            CF06: [2, 1],
-        }))
+        for key, graph in graphs.items():
+            xbox.add_button_press_callback(getattr(Xbox360Controller, key), lambda _graph=graph: swarm.send_graph(_graph))
 
         xbox.open()
         print('Ready to fly!')
@@ -221,11 +185,8 @@ with CrazySAR(uris, graph) as swarm:
     keyboard.on_press_key('s', decrease_flap_freq)
 
     # Emergency stop certain Crazyflies
-    keyboard.add_hotkey('alt+0', lambda: swarm._cfs[CF04].cf.loc.send_emergency_stop())
-    keyboard.add_hotkey('alt+1', lambda: swarm._cfs[CF06].cf.loc.send_emergency_stop())
-    # keyboard.add_hotkey('alt+2', lambda: swarm._cfs[FOLLOWER2].cf.loc.send_emergency_stop())
-    # keyboard.add_hotkey('alt+3', lambda: swarm._cfs[FOLLOWER3].cf.loc.send_emergency_stop())
-    # keyboard.add_hotkey('alt+4', lambda: swarm._cfs[FOLLOWER4].cf.loc.send_emergency_stop())
+    for uri in uris:
+        keyboard.on_press_key(uri[-1], lambda e, _uri=uri: swarm._cfs[_uri].cf.loc.send_emergency_stop())
 
     # Adjust follower yaw
     # def increase_follower_yaw(e, i):
