@@ -1,5 +1,5 @@
-cflib
-cfclient
+cflib==0.1.28
+cfclient==2025.2
 keyboard
 matplotlib
 motioncapture
