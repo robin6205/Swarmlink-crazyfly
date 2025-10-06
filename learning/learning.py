@@ -34,19 +34,31 @@ mocap_thread = MocapThread(mocap_system_type, host_name, rigid_body_name)
 
 running = True
 
-def moveLQR(cf: Crazyflie, time_=5.0):
-    cf.param.set_value('ILBC.nominal_controller', '2')
+NOMINAL_CONTROLLER_PID = '1'
+NOMINAL_CONTROLLER_LQR = '2'
+
+LEARNING_TYPE_DISABLED = '0'
+LEARNING_TYPE_LINEAR_MODEL = '1'
+LEARNING_TYPE_NONLINEAR_MODEL = '2'
+LEARNING_TYPE_TRAINING = '3'
+
+# Helper functions for moving the Crazyflie
+def moveToPoseLQR(cf: Crazyflie, z, time_s):
+    cf.param.set_value('ILBC.nominal_controller', NOMINAL_CONTROLLER_LQR)
     time.sleep(0.1)
 
-    for _ in range(int(time_ * 10)):
-        cf.commander.send_position_setpoint(0.0, 0.0, 1.5, 0)
-        time.sleep(0.1)
+    moveToPose(cf, (0.0, 0.0, z, 0.0, 0.0, 0.0), time_s)
 
-def movePID(cf: Crazyflie, x, y, z, roll, pitch, yaw, time_=5.0):
-    cf.param.set_value('ILBC.nominal_controller', '1')
+def moveToPosePID(cf: Crazyflie, pose: tuple, time_s):
+    cf.param.set_value('ILBC.nominal_controller', NOMINAL_CONTROLLER_PID)
     time.sleep(0.1)
 
-    for _ in range(int(time_ * 10)):
+    moveToPose(cf, pose, time_s)
+
+def moveToPose(cf: Crazyflie, pose: tuple, time_s):
+    x, y, z, roll, pitch, yaw = pose
+
+    for _ in range(int(time_s * 10)):
         cf.commander.send_position_setpoint(x, y, z, np.rad2deg(yaw))
         time.sleep(0.1)
     
@@ -63,8 +75,8 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
 
     # Set parameters
     cf.param.set_value('stabilizer.estimator', '2') # 2: Kalman 3: UKF
-    cf.param.set_value('ILBC.nominal_controller', '1') # 1: PID, 2: LQR
-    cf.param.set_value('ILBC.learning_type', '0') # 0: disable, 1: linear, 2: nonlinear, 3: training
+    cf.param.set_value('ILBC.nominal_controller', NOMINAL_CONTROLLER_PID)
+    cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_DISABLED)
 
     reset_estimator(cf)
     
@@ -77,86 +89,26 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         cf.param.set_value('usd.logging', '1')
 
         # Choose automatic or manual control
-        print('Press "a" for automatic control, "m" for manual control, or "d" for data collection: ', end='', flush=True)
+        print('Press "a" for automatic control and "m" for manual control: ', end='', flush=True)
         control_mode = keyboard.read_key()
         time.sleep(0.1)
         print()
 
         # Automatic control
         if control_mode == 'a':
-            for i in range(50):
-                cf.commander.send_position_setpoint(0, 0, 1.0, 0)
-                time.sleep(0.1)
-
-            cf.param.set_value('ILBC.nominal_controller', '2')
-            time.sleep(0.1)
-
-            for i in range(50):
-                cf.commander.send_position_setpoint(0.0, 0.0, 1.5, 0)
-                time.sleep(0.1)
-
-            cf.param.set_value('ILBC.nominal_controller', '1')
-            time.sleep(0.1)
-            
-            for i in range(20):
-                cf.commander.send_position_setpoint(-5.0, 1.0, 1.5, 0)
-                time.sleep(0.1)
-
-            cf.param.set_value('ILBC.nominal_controller', '2')
-            time.sleep(0.1)
-
-            for i in range(50):
-                cf.commander.send_position_setpoint(0.0, 0.0, 1.5, 0)
-                time.sleep(0.1)
-            
-            cf.param.set_value('ILBC.nominal_controller', '1')
-            time.sleep(0.1)
-            
-            for i in range(50):
-                cf.commander.send_position_setpoint(-2.0, 0, 2.5, -90)
-                time.sleep(0.1)
-            
-            cf.param.set_value('ILBC.nominal_controller', '2')
-            time.sleep(0.1)
-            
-            for i in range(50):
-                cf.commander.send_position_setpoint(0.0, 0.0, 1.5, 0)
-                time.sleep(0.1)
-
-            cf.param.set_value('ILBC.nominal_controller', '1')
-            time.sleep(0.1)
-
-            for i in range(30):
-                cf.commander.send_position_setpoint(0.0, 0.0, 0.2, 0)
-                time.sleep(0.1)
-
-            # Soft stop
-            cf.commander.send_stop_setpoint()
-            time.sleep(0.1)
-            cf.commander.send_notify_setpoint_stop()
-            time.sleep(0.1)
-
-        # Data collection
-        elif control_mode == 'd':
             # Takeoff to 1.5m using PID
-            movePID(cf, 0.0, 0.0, 1.5, 0.0, 0.0, 0.0)
+            moveToPosePID(cf, (0.0, 0.0, 1.5, 0.0, 0.0, 0.0), 5.0)
 
             # Move to an initial condition
-            # movePID(cf, 1.5, 1.0, 1.22767688, 0.6416852, 0.64189086, -0.83403259)
-            # movePID(cf, -0.12187308, 0.42457685, 1.28, -0.75167334, 0.02630576, -1.61236867)
-            # movePID(cf, 1.96430076, -0.67208078, 2.05307281, 0.0, 0.0, 0.59722973) # first
-            # movePID(cf, -2.34023495, 0.55846923, 2.23793568, 0.0, 0.0, 1.31310644) # second
-            # movePID(cf, 1.7650069, -1.62664269, 1.33127087, 0.0, 0.0, 0.39952312) # third
-
-            # movePID(cf, -0.5, -0.5, 1.0, 0.0, 0.0, 3.0) # definitely works
-            movePID(cf, -1.2, -0.5, 2.0, 0.0, 0.0, 3.0) # sometimes works
-            # movePID(cf, -1.5, -1.0, 1.0, 0.0, 0.0, 3.0) # doesn't work
+            moveToPosePID(cf, (-1.0, -1.0, 1.25, 0.0, 0.0, 3.0), 5.0) # testing
+            # movePID(cf, -1.0, -1.5, 0.95, 0.0, 0.0, 1.45) # training
 
             # Go to the equilibrium with LQR
-            moveLQR(cf, time_=8.0)
+            # cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_NONLINEAR_MODEL)
+            moveToPoseLQR(cf, 2.5, 8.0)
 
             # Land using PID
-            movePID(cf, 1.0, 0.0, 0.2, 0.0, 0.0, 0.0, time_=4.0)
+            moveToPosePID(cf, (1.0, 0.0, 0.2, 0.0, 0.0, 0.0), 4.0)
 
             # Soft stop
             cf.commander.send_stop_setpoint()
@@ -190,15 +142,15 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
             xbox.add_button_press_callback(Xbox360Controller.B, estop)
 
             # Switch to PID nominal controller
-            xbox.add_button_press_callback(Xbox360Controller.X, lambda: cf.param.set_value('ILBC.nominal_controller', '1'))
+            xbox.add_button_press_callback(Xbox360Controller.X, lambda: cf.param.set_value('ILBC.nominal_controller', NOMINAL_CONTROLLER_PID))
 
             # Switch to LQR nominal controller
-            xbox.add_button_press_callback(Xbox360Controller.Y, lambda: cf.param.set_value('ILBC.nominal_controller', '2'))
+            xbox.add_button_press_callback(Xbox360Controller.Y, lambda: cf.param.set_value('ILBC.nominal_controller', NOMINAL_CONTROLLER_LQR))
 
             # Switch between learning types
-            xbox.add_button_press_callback(Xbox360Controller.BACK, lambda: cf.param.set_value('ILBC.learning_type', '0'))
-            xbox.add_button_press_callback(Xbox360Controller.START, lambda: cf.param.set_value('ILBC.learning_type', '1'))
-            xbox.add_button_press_callback(Xbox360Controller.XBOX, lambda: cf.param.set_value('ILBC.learning_type', '2'))
+            xbox.add_button_press_callback(Xbox360Controller.BACK, lambda: cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_DISABLED))
+            xbox.add_button_press_callback(Xbox360Controller.START, lambda: cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_LINEAR_MODEL))
+            xbox.add_button_press_callback(Xbox360Controller.XBOX, lambda: cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_NONLINEAR_MODEL))
 
             xbox.open()
             print('Ready to fly!')
