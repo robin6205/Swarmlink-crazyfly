@@ -99,16 +99,23 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
             # Takeoff to 1.5m using PID
             moveToPosePID(cf, (0.0, 0.0, 1.5, 0.0, 0.0, 0.0), 5.0)
 
+            print('1')
             # Move to an initial condition
-            moveToPosePID(cf, (-1.0, -1.0, 1.25, 0.0, 0.0, 3.0), 5.0) # testing
-            # movePID(cf, -1.0, -1.5, 0.95, 0.0, 0.0, 1.45) # training
+            moveToPosePID(cf, (-1.0, -1.0, 1.75, 0.0, 0.0, 3.0), 5.0) # testing
+            # moveToPosePID(cf, (-1.16, 0.66, 1.00, 0.0, 0.0, -1.2), 5.0 ) # training
+            print('2')
 
             # Go to the equilibrium with LQR
             # cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_NONLINEAR_MODEL)
-            moveToPoseLQR(cf, 2.5, 8.0)
+            cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_DISABLED)
+            moveToPoseLQR(cf, 2.5, 4.0)
+            print('3')
+            cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_DISABLED)
+            moveToPoseLQR(cf, 2.5, 4.0)
 
             # Land using PID
             moveToPosePID(cf, (1.0, 0.0, 0.2, 0.0, 0.0, 0.0), 4.0)
+            print('4')
 
             # Soft stop
             cf.commander.send_stop_setpoint()
