@@ -29,6 +29,11 @@ class Xbox360Controller(Thread):
     DPAD_H = 6
     DPAD_V = 7
 
+    DPAD_LEFT_DIRECTION = -1
+    DPAD_RIGHT_DIRECTION = 1
+    DPAD_UP_DIRECTION = -1
+    DPAD_DOWN_DIRECTION = 1
+
     def __init__(self, cf: Crazyflie = None):
         Thread.__init__(self)
 
