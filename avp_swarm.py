@@ -5,6 +5,7 @@ from hyunlabutils.mocap_thread import MocapThread
 from hyunlabutils.xbox360_controller import Xbox360Controller
 
 import cflib.crtp
+from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 from cflib.utils.reset_estimator import reset_estimator
 from cflib.crazyflie.swarm import CachedCfFactory
@@ -18,12 +19,14 @@ L =  'radio://0/80/2M/E7E7E7E711'
 F1 = 'radio://0/80/2M/E7E7E7E712'
 F2 = 'radio://0/80/2M/E7E7E7E713'
 F3 = 'radio://0/80/2M/E7E7E7E714'
+F4 = 'radio://0/80/2M/E7E7E7E715'
 
 uris = {
     L,
     F1,
     F2,
     F3,
+    F4,
 }
 
 mocap_threads = {
@@ -31,6 +34,7 @@ mocap_threads = {
     F1: [MocapThread(mocap_system_type, host_name, 'cf12')],
     F2: [MocapThread(mocap_system_type, host_name, 'cf13')],
     F3: [MocapThread(mocap_system_type, host_name, 'cf14')],
+    F4: [MocapThread(mocap_system_type, host_name, 'cf15')],
 }
 
 formation = {
@@ -38,7 +42,10 @@ formation = {
     F1: [(0.4, 0.0, -0.4)],
     F2: [(0.0, -0.4, -0.4)],
     F3: [(-0.4, 0.0, -0.4)],
+    F4: [(0.0, 0.4, -0.4)],
 }
+
+landing = False
 
 cflib.crtp.init_drivers()
 
@@ -72,33 +79,59 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
 
     swarm.parallel_safe(init)
 
+    leader_cf: Crazyflie = swarm._cfs[L].cf
+
     # Log leader position
     logconf = LogConfig('', 100)
     logconf.add_variable('stateEstimate.x', 'float')
     logconf.add_variable('stateEstimate.y', 'float')
     logconf.add_variable('stateEstimate.z', 'float')
-    swarm._cfs[L].cf.log.add_config(logconf)
-    
+    leader_cf.log.add_config(logconf)
+
     def log_cb(timestamp, data, logconf: LogConfig):
+        global landing
+        if data['stateEstimate.z'] < 1.0:
+            landing = True
+        else:
+            landing = False
+
         leader_position = (data['stateEstimate.x'], data['stateEstimate.y'], data['stateEstimate.z'])
         swarm.parallel_safe(lambda scf, relative_position: get_into_formation(scf, leader_position, relative_position), args_dict=formation)
     logconf.data_received_cb.add_callback(log_cb)
     logconf.start()
 
-    xbox = Xbox360Controller(swarm._cfs[L].cf)
+    xbox = Xbox360Controller(leader_cf)
     xbox.add_velocity_flight_controls()
+
+    leader_cf.high_level_commander.takeoff(2.0, 3.0)
+    time.sleep(4)
+
     xbox.open()
 
     try:
-        while True:
+        while not landing:
             time.sleep(0.1)
-    except KeyboardInterrupt:
-        pass
+        
+        xbox.close()
+        time.sleep(0.1)
+        leader_cf.commander.send_notify_setpoint_stop()
+        time.sleep(0.1)
 
-    swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop())
+        leader_cf.high_level_commander.land(0.05, 3.0)
+        time.sleep(4)
+    
+    except KeyboardInterrupt:
+        xbox.close()
+
+    logconf.stop()
     time.sleep(0.1)
 
-    xbox.close()
+    # Soft stop
+    swarm.parallel_safe(lambda scf: scf.cf.commander.send_stop_setpoint())
+    time.sleep(0.1)
+    swarm.parallel_safe(lambda scf: scf.cf.commander.send_notify_setpoint_stop())
+    time.sleep(0.1)
+    swarm.parallel_safe(lambda scf: scf.cf.platform.send_arming_request(False))
 
 for mocap_thread in mocap_threads.values():
     mocap_thread[0].close()
