@@ -22,8 +22,10 @@ mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 
 # Get graph from JSON file
-with open("crazySAR/graph.json", "r") as f:
-    graphs = json.load(f)
+with open("crazySAR/config.json", "r") as f:
+    config = json.load(f)
+graphs = config["graphs"]
+disabled = config["disabled"]
 
 # Initialize the set of URIs and dict of mocap threads
 initial_graph = list(graphs.values())[0]
@@ -55,7 +57,10 @@ def init(scf: SyncCrazyflie):
     cf.param.set_value('ctrlLee2.flap_amp', np.pi/8)
     cf.param.set_value('ctrlLee2.flap_phase', -0.2)
 
-    cf.param.set_value('ctrlLee2.disable_props', 0)
+    if cf.link_uri in disabled:
+        cf.param.set_value('ctrlLee2.disable_props', 1)
+    else:
+        cf.param.set_value('ctrlLee2.disable_props', 0)
 
     cf.param.set_value('ctrlLee2.trajectory', 0) # 0: line, 1: square, 2: flapper, 3: star
 
@@ -64,6 +69,14 @@ def init(scf: SyncCrazyflie):
     # Arm the Crazyflie
     cf.platform.send_arming_request(True)
     time.sleep(1)
+
+def increase_flap_freq():
+    flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
+    swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq + 2*np.pi*0.125)) # 0.125 Hz increment
+
+def decrease_flap_freq():
+    flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
+    swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
 
 with CrazySAR(uris, initial_graph) as swarm:
     # Start sending mocap data to the Crazyflies
@@ -91,9 +104,6 @@ with CrazySAR(uris, initial_graph) as swarm:
         swarm._cfs[uri].cf.log.add_config(logconf[uri])
         logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo']]))
         logconf[uri].start()
-
-    # swarm._cfs[CF04].cf.param.set_value('ctrlLee2.disable_props', 1)
-    # swarm._cfs[CF06].cf.param.set_value('ctrlLee2.disable_props', 1)
 
     # Choose automatic or manual control
     print('Press "a" for automatic control or "m" for manual control: ', end='', flush=True)
@@ -141,11 +151,15 @@ with CrazySAR(uris, initial_graph) as swarm:
         keyboard.on_press_key('1', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
         keyboard.on_press_key('2', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
+        # Change flapping frequency
+        keyboard.on_press_key('f', lambda e: increase_flap_freq())
+        keyboard.on_press_key('s', lambda e: decrease_flap_freq())
+
     # Manual control
     elif control_mode == 'm':
         xbox = Xbox360Controller()
 
-        velocity_multiplier = 1.0
+        velocity_multiplier = 2.0
         def flight_controls(backward, right, down, yawrate):
             vx = right/velocity_multiplier
             vy = -backward/velocity_multiplier
@@ -162,6 +176,9 @@ with CrazySAR(uris, initial_graph) as swarm:
         xbox.add_axis_press_callback(Xbox360Controller.DPAD_V, -1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
         xbox.add_axis_press_callback(Xbox360Controller.DPAD_H, 1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
+        xbox.add_button_press_callback(Xbox360Controller.RB, increase_flap_freq)
+        xbox.add_button_press_callback(Xbox360Controller.LB, decrease_flap_freq)
+
         for key, graph in graphs.items():
             xbox.add_button_press_callback(getattr(Xbox360Controller, key), lambda _graph=graph: swarm.send_graph(_graph))
 
@@ -173,17 +190,6 @@ with CrazySAR(uris, initial_graph) as swarm:
         exit()
 
     # Initialize in-flight keyboard options
-    # Change flapping frequency
-    def increase_flap_freq(e):
-        flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
-        swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq + 2*np.pi*0.125)) # 0.125 Hz increment
-    keyboard.on_press_key('f', increase_flap_freq)
-
-    def decrease_flap_freq(e):
-        flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
-        swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
-    keyboard.on_press_key('s', decrease_flap_freq)
-
     # Emergency stop certain Crazyflies
     for uri in uris:
         keyboard.on_press_key(uri[-1], lambda e, _uri=uri: swarm._cfs[_uri].cf.loc.send_emergency_stop())
