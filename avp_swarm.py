@@ -2,7 +2,7 @@ import time
 import numpy as np
 
 from hyunlabutils.mocap_thread import MocapThread
-from hyunlabutils.xbox360_controller import Xbox360Controller
+from hyunlabutils.avp import AVP
 
 import cflib.crtp
 from cflib.crazyflie import Crazyflie
@@ -81,6 +81,8 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
 
     leader_cf: Crazyflie = swarm._cfs[L].cf
 
+    avp = AVP(leader_cf)
+
     # Log leader position
     logconf = LogConfig('', 100)
     logconf.add_variable('stateEstimate.x', 'float')
@@ -90,29 +92,27 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
 
     def log_cb(timestamp, data, logconf: LogConfig):
         global landing
-        if data['stateEstimate.z'] < 1.0:
+        if data['stateEstimate.z'] < 0.75:
             landing = True
         else:
             landing = False
 
         leader_position = (data['stateEstimate.x'], data['stateEstimate.y'], data['stateEstimate.z'])
+        avp.update_leader_position(leader_position)
         swarm.parallel_safe(lambda scf, relative_position: get_into_formation(scf, leader_position, relative_position), args_dict=formation)
     logconf.data_received_cb.add_callback(log_cb)
     logconf.start()
 
-    xbox = Xbox360Controller(leader_cf)
-    xbox.add_velocity_flight_controls()
-
-    leader_cf.high_level_commander.takeoff(2.0, 3.0)
+    leader_cf.high_level_commander.takeoff(1.5, 3.0)
     time.sleep(4)
 
-    xbox.open()
+    avp.open()
 
     try:
         while not landing:
             time.sleep(0.1)
         
-        xbox.close()
+        avp.close()
         time.sleep(0.1)
         leader_cf.commander.send_notify_setpoint_stop()
         time.sleep(0.1)
@@ -121,7 +121,7 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
         time.sleep(4)
     
     except KeyboardInterrupt:
-        xbox.close()
+        avp.close()
 
     logconf.stop()
     time.sleep(0.1)
