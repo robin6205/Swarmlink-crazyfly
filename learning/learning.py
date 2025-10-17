@@ -1,5 +1,5 @@
 import time
-import keyboard
+import sys
 import numpy as np
 
 from hyunlabutils.mocap_thread import MocapThread
@@ -10,9 +10,8 @@ from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
 from cflib.utils.reset_estimator import reset_estimator
 
-# Suppress warning from keyboard module
-import warnings
-warnings.filterwarnings("ignore", category=DeprecationWarning)
+from cflib.crazyflie.log import LogConfig
+from cflib.crazyflie.syncLogger import SyncLogger
 
 mocap_system_type = 'vicon'
 
@@ -79,7 +78,16 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
     cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_DISABLED)
 
     reset_estimator(cf)
-    
+
+    # Log battery voltage
+    battery_logconf = LogConfig('', 10)
+    battery_logconf.add_variable('pm.vbat', 'float')
+
+    with SyncLogger(scf, battery_logconf) as logger:
+        log_entry = logger.next()
+        vbat = log_entry[1]['pm.vbat']
+        print(f'Battery: {vbat:<.2f} V')
+
     try:
         # Arm the Crazyflie
         cf.platform.send_arming_request(True)
@@ -89,10 +97,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         cf.param.set_value('usd.logging', '1')
 
         # Choose automatic or manual control
-        print('Press "a" for automatic control and "m" for manual control: ', end='', flush=True)
-        control_mode = keyboard.read_key()
-        time.sleep(0.1)
-        print()
+        control_mode = sys.argv[1] if len(sys.argv) > 1 else 'a'
 
         # Print console data
         cf.console.receivedChar.add_callback(print)
@@ -104,17 +109,15 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
 
             # Move to an initial condition
             # moveToPosePID(cf, (-1.0, -1.0, 1.25, 0.0, 0.0, 3.0), 5.0) # testing
-            # moveToPosePID(cf, (-1.84738342, 0.83975638, 1.43840923, 0.0, 0.0, 1.40407312), 5.0) # training
-            # moveToPosePID(cf, (-0.28604875, -1.39897739, 1.5326448, 0.0, 0.0, 1.86580041), 5.0) # training
             moveToPosePID(cf, (-1.97925169, 0.00562378, 1.49577329, 0.0, 0.0, -2.30071692), 5.0) # training
 
             # Go to the equilibrium with LQR
-            cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_TRAINING)
-            moveToPoseLQR(cf, 2.5, 8.0)
+            cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_DISABLED)
+            moveToPoseLQR(cf, 3.0, 8.0)
 
             # Land using PID
             cf.param.set_value('ILBC.learning_type', LEARNING_TYPE_DISABLED)
-            moveToPosePID(cf, (-0.1, 0.0, 0.9, 0.0, 0.0, 0.0), 4.0)
+            moveToPosePID(cf, (0.0, 0.0, 0.3, 0.0, 0.0, 0.0), 4.0)
 
             # Soft stop
             cf.commander.send_stop_setpoint()
