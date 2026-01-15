@@ -24,16 +24,17 @@ host_name = '192.168.1.115'
 # Get graph from JSON file
 with open("crazySAR/config.json", "r") as f:
     config = json.load(f)
-graphs = config["graphs"]
+graph = config["graph"]
+rods = config["rods"]
 disabled = config["disabled"]
 
 # Initialize the set of URIs and dict of mocap threads
-initial_graph = list(graphs.values())[0]
 uris = set()
 mocap_threads = dict()
-for uri in initial_graph.keys():
+for pair in graph:
+    uri = f"radio://0/80/2M/E7E7E7E7{pair[0]:02d}"
     uris.add(uri)
-    mocap_threads[uri] = [MocapThread(mocap_system_type, host_name, f'cf{uri[-2:]}')]
+    mocap_threads[uri] = [MocapThread(mocap_system_type, host_name, f'cf{pair[0]:02d}')]
 
 leader_move_increment = 0.5 # m
 
@@ -62,7 +63,7 @@ def init(scf: SyncCrazyflie):
     else:
         cf.param.set_value('ctrlLee2.disable_props', 0)
 
-    cf.param.set_value('ctrlLee2.trajectory', 0) # 0: line, 1: square, 2: flapper, 3: star
+    # cf.param.set_value('ctrlLee2.trajectory', 0) # 0: line, 1: square, 2: flapper, 3: star
 
     reset_estimator(cf)
 
@@ -78,7 +79,7 @@ def decrease_flap_freq():
     flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
     swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
 
-with CrazySAR(uris, initial_graph) as swarm:
+with CrazySAR(uris, graph, rods) as swarm:
     # Start sending mocap data to the Crazyflies
     swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
 
@@ -112,6 +113,9 @@ with CrazySAR(uris, initial_graph) as swarm:
     print()
 
     xbox = None
+
+    # Print console data
+    # swarm._cfs["radio://0/80/2M/E7E7E7E7XX"].cf.console.receivedChar.add_callback(print)
     
     # Automatic control
     if control_mode == 'a':
@@ -179,9 +183,6 @@ with CrazySAR(uris, initial_graph) as swarm:
         xbox.add_button_press_callback(Xbox360Controller.RB, increase_flap_freq)
         xbox.add_button_press_callback(Xbox360Controller.LB, decrease_flap_freq)
 
-        for key, graph in graphs.items():
-            xbox.add_button_press_callback(getattr(Xbox360Controller, key), lambda _graph=graph: swarm.send_graph(_graph))
-
         xbox.open()
         print('Ready to fly!')
     
@@ -191,8 +192,10 @@ with CrazySAR(uris, initial_graph) as swarm:
 
     # Initialize in-flight keyboard options
     # Emergency stop certain Crazyflies
-    for uri in uris:
-        keyboard.on_press_key(uri[-1], lambda e, _uri=uri: swarm._cfs[_uri].cf.loc.send_emergency_stop())
+    # for uri in uris:
+    #     keyboard.on_press_key(uri[-1], lambda e, _uri=uri: swarm._cfs[_uri].cf.loc.send_emergency_stop())
+    for node, parent in graph:
+        keyboard.on_press_key(f'{node}', lambda e, _node=node: swarm.set_leader(_node))
 
     # Adjust follower yaw
     # def increase_follower_yaw(e, i):

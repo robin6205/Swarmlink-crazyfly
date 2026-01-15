@@ -1,5 +1,4 @@
 import time
-import numpy as np
 
 from hyunlabutils.mocap_thread import MocapThread
 
@@ -34,7 +33,7 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
 
     # Set parameters
     cf.param.set_value('stabilizer.estimator', '2') # 2: Kalman
-    cf.param.set_value('stabilizer.controller', '5') # 1: PID, 2: Mellinger, 5: Lee, 6: Custom
+    cf.param.set_value('stabilizer.controller', '2') # 1: PID, 2: Mellinger, 5: Lee, 6: Custom
 
     reset_estimator(cf)
     
@@ -44,12 +43,24 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         time.sleep(1)
 
         # Take off
-        cf.high_level_commander.takeoff(2.0, 2.0)
+        cf.high_level_commander.takeoff(1.0, 2.0)
         print('Taking off...')
-        time.sleep(10)
+        time.sleep(3)
+
+        cf.high_level_commander.go_to(1.0, 0.0, 0.0, 0.0, 3.0, relative=True)
+        time.sleep(3)
+
+        cf.high_level_commander.go_to(0.0, 0.0, 1.0, 0.0, 3.0, relative=True)
+        time.sleep(3)
+
+        cf.high_level_commander.go_to(-1.0, 0.0, 0.0, 0.0, 3.0, relative=True)
+        time.sleep(3)
+
+        cf.high_level_commander.go_to(0.0, 0.0, -1.0, 0.0, 3.0, relative=True)
+        time.sleep(3)
 
         # Land
-        cf.high_level_commander.land(0.850, 2.0)
+        cf.high_level_commander.land(0.05, 2.0)
         print('Landing...')
         time.sleep(3)
 
@@ -58,9 +69,8 @@ with SyncCrazyflie(uri, cf=Crazyflie(rw_cache='./cache')) as scf:
         
     except KeyboardInterrupt:
         # press Ctrl+C to immediately send an emergency stop signal
+        print('Emergency stop!')
+        cf.loc.send_emergency_stop()
         pass
-    
-    print('Emergency stop!')
-    cf.loc.send_emergency_stop()
 
 mocap_thread.close()

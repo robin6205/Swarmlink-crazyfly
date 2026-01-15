@@ -1,7 +1,7 @@
 import time
 import numpy as np
 
-from utils.mocap_thread import MocapThread
+from hyunlabutils.mocap_thread import MocapThread
 
 import cflib.crtp
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
@@ -13,8 +13,8 @@ from cflib.crazyflie.swarm import Swarm
 mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 
-URI1 = 'radio://0/80/2M/E7E7E7E703'
-URI2 = 'radio://0/80/2M/E7E7E7E705'
+URI1 = 'radio://0/80/2M/E7E7E7E713'
+URI2 = 'radio://0/80/2M/E7E7E7E714'
 
 uris = {
     URI1,
@@ -22,8 +22,8 @@ uris = {
 }
 
 mocap_threads = {
-    URI1: [MocapThread(mocap_system_type, host_name, 'cf_mocap_1')],
-    URI2: [MocapThread(mocap_system_type, host_name, 'cf_mocap_3')],
+    URI1: [MocapThread(mocap_system_type, host_name, 'cf13')],
+    URI2: [MocapThread(mocap_system_type, host_name, 'cf14')],
 }
 
 cflib.crtp.init_drivers()
@@ -31,10 +31,7 @@ cflib.crtp.init_drivers()
 def init(scf: SyncCrazyflie):
     cf = scf.cf
 
-    # Set parameters
-    cf.param.set_value('locSrv.extPosStdDev', 0.001)
-    cf.param.set_value('locSrv.extQuatStdDev', 0.05)
-    
+    # Set parameters    
     cf.param.set_value('stabilizer.estimator', '2')
     cf.param.set_value('stabilizer.controller', '2') # 1: PID, 2: Mellinger, 5: Lee
 
@@ -46,22 +43,26 @@ def init(scf: SyncCrazyflie):
 
 def flight(scf: SyncCrazyflie):
     cf = scf.cf
-    
+
     # Take off
     cf.high_level_commander.takeoff(1.0, 2.0)
     print('Taking off...')
     time.sleep(3)
 
-    # Go to position
-    if cf.link_uri == URI1:
-        cf.high_level_commander.go_to(0.0, 0.0, 1.0, 0.0, 2.0)
-    elif cf.link_uri == URI2:
-        cf.high_level_commander.go_to(1.0, 0.0, 1.0, 0.0, 2.0)
+    cf.high_level_commander.go_to(1.0, 0.0, 0.0, 0.0, 3.0, relative=True)
+    time.sleep(3)
+
+    cf.high_level_commander.go_to(0.0, 0.0, 1.0, 0.0, 3.0, relative=True)
+    time.sleep(3)
+
+    cf.high_level_commander.go_to(-1.0, 0.0, 0.0, 0.0, 3.0, relative=True)
+    time.sleep(3)
+
+    cf.high_level_commander.go_to(0.0, 0.0, -1.0, 0.0, 3.0, relative=True)
     time.sleep(3)
 
     # Land
-    cf.commander.send_notify_setpoint_stop()
-    cf.high_level_commander.land(0.0, 2.0)
+    cf.high_level_commander.land(0.05, 2.0)
     print('Landing...')
     time.sleep(3)
 
@@ -74,6 +75,8 @@ with Swarm(uris, factory=CachedCfFactory(rw_cache='./cache')) as swarm:
 
     swarm.parallel_safe(init)
     swarm.parallel_safe(flight)
+
+    swarm.parallel_safe(lambda scf: scf.cf.platform.send_arming_request(False))
 
 for mocap_thread in mocap_threads.values():
     mocap_thread[0].close()
