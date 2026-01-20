@@ -26,6 +26,7 @@ with open("crazySAR/config.json", "r") as f:
     config = json.load(f)
 graph = config["graph"]
 rods = config["rods"]
+flap_params = config["flap_params"]
 disabled = config["disabled"]
 
 # Initialize the set of URIs and dict of mocap threads
@@ -47,18 +48,18 @@ def init(scf: SyncCrazyflie):
     cf.param.set_value('stabilizer.estimator', '2')
     cf.param.set_value('stabilizer.controller', '6')
 
-    cf.param.set_value('ctrlLee2.kx_rob', 5.0)
-    cf.param.set_value('ctrlLee2.kv_rob', 5.0)
-    cf.param.set_value('ctrlLee2.ki_rob', 2.0)
+    # cf.param.set_value('ctrlLee2.kx_rob', 5.0)
+    # cf.param.set_value('ctrlLee2.kv_rob', 5.0)
+    # cf.param.set_value('ctrlLee2.ki_rob', 2.0)
 
     cf.param.set_value('ctrlLee2.kR_geo', 5.0)
     cf.param.set_value('ctrlLee2.kv_geo', 5.0)
 
-    cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * 0.25) # 0.25 Hz default
-    cf.param.set_value('ctrlLee2.flap_amp', np.pi/8)
-    cf.param.set_value('ctrlLee2.flap_phase', -0.2)
+    # cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * 0.25) # 0.25 Hz default
+    # cf.param.set_value('ctrlLee2.flap_amp', np.pi/8)
+    # cf.param.set_value('ctrlLee2.flap_phase', -0.2)
 
-    if cf.link_uri in disabled:
+    if int(cf.link_uri[-2:]) in disabled:
         cf.param.set_value('ctrlLee2.disable_props', 1)
     else:
         cf.param.set_value('ctrlLee2.disable_props', 0)
@@ -79,7 +80,7 @@ def decrease_flap_freq():
     flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
     swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
 
-with CrazySAR(uris, graph, rods) as swarm:
+with CrazySAR(uris, graph, rods, flap_params) as swarm:
     # Start sending mocap data to the Crazyflies
     swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
 
@@ -115,7 +116,7 @@ with CrazySAR(uris, graph, rods) as swarm:
     xbox = None
 
     # Print console data
-    # swarm._cfs["radio://0/80/2M/E7E7E7E7XX"].cf.console.receivedChar.add_callback(print)
+    swarm._cfs["radio://0/80/2M/E7E7E7E701"].cf.console.receivedChar.add_callback(print)
     
     # Automatic control
     if control_mode == 'a':
@@ -170,10 +171,12 @@ with CrazySAR(uris, graph, rods) as swarm:
             vz = -down/velocity_multiplier
             yawrate = 0
             swarm.leader.commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
-        xbox.add_flight_controls([Xbox360Controller.LJ_V,
-                                  Xbox360Controller.LJ_H,
-                                  Xbox360Controller.RJ_V,
-                                  Xbox360Controller.RJ_H], flight_controls)
+        xbox.add_flight_controls([
+            Xbox360Controller.LJ_V,
+            Xbox360Controller.LJ_H,
+            Xbox360Controller.RJ_V,
+            Xbox360Controller.RJ_H
+        ], flight_controls)
 
         xbox.add_button_press_callback(Xbox360Controller.B, lambda: swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop()))
         xbox.add_axis_press_callback(Xbox360Controller.DPAD_H, -1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
