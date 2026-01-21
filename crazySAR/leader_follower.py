@@ -48,23 +48,21 @@ def init(scf: SyncCrazyflie):
     cf.param.set_value('stabilizer.estimator', '2')
     cf.param.set_value('stabilizer.controller', '6')
 
-    # cf.param.set_value('ctrlLee2.kx_rob', 5.0)
-    # cf.param.set_value('ctrlLee2.kv_rob', 5.0)
-    # cf.param.set_value('ctrlLee2.ki_rob', 2.0)
+    # cf.param.set_value('crazysar.kx_rob', 5.0)
+    # cf.param.set_value('crazysar.kv_rob', 5.0)
+    # cf.param.set_value('crazysar.ki_rob', 2.0)
 
-    cf.param.set_value('ctrlLee2.kR_geo', 5.0)
-    cf.param.set_value('ctrlLee2.kv_geo', 5.0)
+    cf.param.set_value('crazysar.kR_geo', 5.0)
+    cf.param.set_value('crazysar.kv_geo', 5.0)
 
-    # cf.param.set_value('ctrlLee2.flap_freq', 2*np.pi * 0.25) # 0.25 Hz default
-    # cf.param.set_value('ctrlLee2.flap_amp', np.pi/8)
-    # cf.param.set_value('ctrlLee2.flap_phase', -0.2)
+    # cf.param.set_value('crazysar.flap_freq', 2*np.pi * 0.25) # 0.25 Hz default
+    # cf.param.set_value('crazysar.flap_amp', np.pi/8)
+    # cf.param.set_value('crazysar.flap_phase', -0.2)
 
     if int(cf.link_uri[-2:]) in disabled:
-        cf.param.set_value('ctrlLee2.disable_props', 1)
+        cf.param.set_value('crazysar.disable_props', 1)
     else:
-        cf.param.set_value('ctrlLee2.disable_props', 0)
-
-    # cf.param.set_value('ctrlLee2.trajectory', 0) # 0: line, 1: square, 2: flapper, 3: star
+        cf.param.set_value('crazysar.disable_props', 0)
 
     reset_estimator(cf)
 
@@ -73,12 +71,12 @@ def init(scf: SyncCrazyflie):
     time.sleep(1)
 
 def increase_flap_freq():
-    flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
-    swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq + 2*np.pi*0.125)) # 0.125 Hz increment
+    flap_freq = float(swarm.leader.param.get_value('crazysar.flap_freq'))
+    swarm.parallel_safe(lambda scf: scf.cf.param.set_value('crazysar.flap_freq', flap_freq + 2*np.pi*0.125)) # 0.125 Hz increment
 
 def decrease_flap_freq():
-    flap_freq = float(swarm.leader.param.get_value('ctrlLee2.flap_freq'))
-    swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
+    flap_freq = float(swarm.leader.param.get_value('crazysar.flap_freq'))
+    swarm.parallel_safe(lambda scf: scf.cf.param.set_value('crazysar.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
 
 with CrazySAR(uris, graph, rods, flap_params) as swarm:
     # Start sending mocap data to the Crazyflies
@@ -95,16 +93,26 @@ with CrazySAR(uris, graph, rods, flap_params) as swarm:
     writer = dict()
     logconf = dict()
 
+    log_vars = {
+        'crazysar.t': 'float',
+        'crazysar.eR_geo': 'float',
+        'crazysar.ev1_geo': 'float',
+        'crazysar.ev2_geo': 'float',
+        # 'crazysar.F_d1': 'float',
+        # 'crazysar.F_d2': 'float',
+        # 'crazysar.F_d3': 'float',
+    }
+
     for uri in uris:
         file[uri] = open(f'crazySAR/log{uri[-2:]}.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
-        writer[uri].writerow(['time', 'eR_geo'])
+        writer[uri].writerow(log_vars.keys())
 
         logconf[uri] = LogConfig('', 100)
-        logconf[uri].add_variable('ctrlLee2.t', 'float')
-        logconf[uri].add_variable('ctrlLee2.eR_geo', 'float')
+        for var_name, var_type in log_vars.items():
+            logconf[uri].add_variable(var_name, var_type)
         swarm._cfs[uri].cf.log.add_config(logconf[uri])
-        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data['ctrlLee2.t'], data['ctrlLee2.eR_geo']]))
+        logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data[var_name] for var_name in log_vars.keys()]))
         logconf[uri].start()
 
     # Choose automatic or manual control
@@ -150,11 +158,6 @@ with CrazySAR(uris, graph, rods, flap_params) as swarm:
             swarm.leader.high_level_commander.land(1.0, 2.0)
             time.sleep(3)
         keyboard.on_press_key('l', land_leader)
-    
-        # Change trajectory
-        keyboard.on_press_key('0', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
-        keyboard.on_press_key('1', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
-        keyboard.on_press_key('2', lambda e: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
         # Change flapping frequency
         keyboard.on_press_key('f', lambda e: increase_flap_freq())
@@ -179,9 +182,6 @@ with CrazySAR(uris, graph, rods, flap_params) as swarm:
         ], flight_controls)
 
         xbox.add_button_press_callback(Xbox360Controller.B, lambda: swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop()))
-        xbox.add_axis_press_callback(Xbox360Controller.DPAD_H, -1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 0)))
-        xbox.add_axis_press_callback(Xbox360Controller.DPAD_V, -1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 1)))
-        xbox.add_axis_press_callback(Xbox360Controller.DPAD_H, 1, lambda: swarm.parallel_safe(lambda scf: scf.cf.param.set_value('ctrlLee2.trajectory', 2)))
 
         xbox.add_button_press_callback(Xbox360Controller.RB, increase_flap_freq)
         xbox.add_button_press_callback(Xbox360Controller.LB, decrease_flap_freq)
@@ -198,18 +198,18 @@ with CrazySAR(uris, graph, rods, flap_params) as swarm:
     # for uri in uris:
     #     keyboard.on_press_key(uri[-1], lambda e, _uri=uri: swarm._cfs[_uri].cf.loc.send_emergency_stop())
     for node, parent in graph:
-        keyboard.on_press_key(f'{node}', lambda e, _node=node: swarm.set_leader(_node))
+        keyboard.on_press_key(f'{node}', lambda e, _node=node: swarm.set_leader(_node)) # Can also be set_root
 
     # Adjust follower yaw
     # def increase_follower_yaw(e, i):
-    #     yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.get_value('ctrlLee2.follower_yaw'))
-    #     swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw + np.pi/4)
+    #     yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.get_value('crazysar.follower_yaw'))
+    #     swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.set_value('crazysar.follower_yaw', yaw + np.pi/4)
     # for i in range(1, len(uris)):
     #     keyboard.add_hotkey(f'y, {i}', lambda e: increase_follower_yaw(e, i))
 
     # def decrease_follower_yaw(e, i):
-    #     yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.get_value('ctrlLee2.follower_yaw'))
-    #     swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw - np.pi/4)
+    #     yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.get_value('crazysar.follower_yaw'))
+    #     swarm._cfs[f'radio://0/80/2M/E7E7E7E70{i}'].cf.param.set_value('crazysar.follower_yaw', yaw - np.pi/4)
     # for i in range(1, len(uris)):
     #     keyboard.add_hotkey(f'u, {i}', lambda e: decrease_follower_yaw(e, i))
 
@@ -218,14 +218,14 @@ with CrazySAR(uris, graph, rods, flap_params) as swarm:
     #         while keyboard.is_pressed('y'):
     #             time.sleep(0.1)
     #         key2 = keyboard.read_key()
-    #         yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
-    #         swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw + np.pi/4)
+    #         yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('crazysar.follower_yaw'))
+    #         swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('crazysar.follower_yaw', yaw + np.pi/4)
     #     elif key == 'u':
     #         while keyboard.is_pressed('u'):
     #             time.sleep(0.1)
     #         key2 = keyboard.read_key()
-    #         yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('ctrlLee2.follower_yaw'))
-    #         swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('ctrlLee2.follower_yaw', yaw - np.pi/4)
+    #         yaw = float(swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.get_value('crazysar.follower_yaw'))
+    #         swarm._cfs[f'radio://0/80/2M/E7E7E7E70{key2}'].cf.param.set_value('crazysar.follower_yaw', yaw - np.pi/4)
 
     keyboard.wait('space')
     keyboard.unhook_all()
