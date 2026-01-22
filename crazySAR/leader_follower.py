@@ -78,6 +78,8 @@ def decrease_flap_freq():
     flap_freq = float(swarm.leader.param.get_value('crazysar.flap_freq'))
     swarm.parallel_safe(lambda scf: scf.cf.param.set_value('crazysar.flap_freq', flap_freq - 2*np.pi*0.125)) # 0.125 Hz decrement
 
+command_mode = 'l'
+
 with CrazySAR(uris, graph, rods, flap_params) as swarm:
     # Start sending mocap data to the Crazyflies
     swarm.parallel_safe(lambda scf, mocap_thread: setattr(mocap_thread, 'cf', scf.cf), args_dict=mocap_threads)
@@ -115,90 +117,60 @@ with CrazySAR(uris, graph, rods, flap_params) as swarm:
         logconf[uri].data_received_cb.add_callback(lambda timestamp, data, logconf: writer[logconf.cf.link_uri].writerow([data[var_name] for var_name in log_vars.keys()]))
         logconf[uri].start()
 
-    # Choose automatic or manual control
-    print('Press "a" for automatic control or "m" for manual control: ', end='', flush=True)
-    control_mode = keyboard.read_key()
-    time.sleep(0.1)
-    print()
-
     xbox = None
 
     # Print console data
     swarm._cfs["radio://0/80/2M/E7E7E7E701"].cf.console.receivedChar.add_callback(print)
+
+    xbox = Xbox360Controller()
+
+    velocity_multiplier = 2.0
+    def flight_controls(backward, right, down, yawrate):
+        vx = right/velocity_multiplier
+        vy = -backward/velocity_multiplier
+        vz = -down/velocity_multiplier
+        yawrate = 0
+        swarm.leader.commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
+    xbox.add_flight_controls([
+        Xbox360Controller.LJ_V,
+        Xbox360Controller.LJ_H,
+        Xbox360Controller.RJ_V,
+        Xbox360Controller.RJ_H
+    ], flight_controls)
+
+    xbox.add_button_press_callback(Xbox360Controller.B, lambda: swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop()))
+
+    xbox.add_button_press_callback(Xbox360Controller.RB, increase_flap_freq)
+    xbox.add_button_press_callback(Xbox360Controller.LB, decrease_flap_freq)
+
+    xbox.open()
+    print('Ready to fly!')
     
-    # Automatic control
-    if control_mode == 'a':
-        # Leader take off
-        swarm.leader.high_level_commander.takeoff(1.5, 3.0)
-        print('Taking off...')
-
-        # Move leader with arrow keys
-        keyboard.on_press_key('up', lambda e: swarm.leader.high_level_commander.go_to(0.0, leader_move_increment, 0.0, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('down', lambda e: swarm.leader.high_level_commander.go_to(0.0, -leader_move_increment, 0.0, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('left', lambda e: swarm.leader.high_level_commander.go_to(-leader_move_increment, 0.0, 0.0, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('right', lambda e: swarm.leader.high_level_commander.go_to(leader_move_increment, 0.0, 0.0, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('\'', lambda e: swarm.leader.high_level_commander.go_to(0.0, 0.0, leader_move_increment, 0.0, 2.0, relative=True))
-        keyboard.on_press_key('/', lambda e: swarm.leader.high_level_commander.go_to(0.0, 0.0, -leader_move_increment, 0.0, 2.0, relative=True))
-
-        # Change leader move increment
-        def increase_leader_move_increment(e):
-            global leader_move_increment
-            leader_move_increment *= 2
-            print(leader_move_increment)
-        keyboard.on_press_key('=', increase_leader_move_increment)
-
-        def decrease_leader_move_increment(e):
-            global leader_move_increment
-            leader_move_increment /= 2
-            print(leader_move_increment)
-        keyboard.on_press_key('−', decrease_leader_move_increment)
-
-        # Soft landing
-        def land_leader(e):
-            swarm.leader.high_level_commander.land(1.0, 2.0)
-            time.sleep(3)
-        keyboard.on_press_key('l', land_leader)
-
-        # Change flapping frequency
-        keyboard.on_press_key('f', lambda e: increase_flap_freq())
-        keyboard.on_press_key('s', lambda e: decrease_flap_freq())
-
-    # Manual control
-    elif control_mode == 'm':
-        xbox = Xbox360Controller()
-
-        velocity_multiplier = 2.0
-        def flight_controls(backward, right, down, yawrate):
-            vx = right/velocity_multiplier
-            vy = -backward/velocity_multiplier
-            vz = -down/velocity_multiplier
-            yawrate = 0
-            swarm.leader.commander.send_velocity_world_setpoint(vx, vy, vz, yawrate)
-        xbox.add_flight_controls([
-            Xbox360Controller.LJ_V,
-            Xbox360Controller.LJ_H,
-            Xbox360Controller.RJ_V,
-            Xbox360Controller.RJ_H
-        ], flight_controls)
-
-        xbox.add_button_press_callback(Xbox360Controller.B, lambda: swarm.parallel_safe(lambda scf: scf.cf.loc.send_emergency_stop()))
-
-        xbox.add_button_press_callback(Xbox360Controller.RB, increase_flap_freq)
-        xbox.add_button_press_callback(Xbox360Controller.LB, decrease_flap_freq)
-
-        xbox.open()
-        print('Ready to fly!')
-    
-    else:
-        print('Invalid key. Exiting...')
-        exit()
-
     # Initialize in-flight keyboard options
-    # Emergency stop certain Crazyflies
-    # for uri in uris:
-    #     keyboard.on_press_key(uri[-1], lambda e, _uri=uri: swarm._cfs[_uri].cf.loc.send_emergency_stop())
+        
+    # Change command mode
+    def set_command_mode(mode):
+        global command_mode
+        command_mode = mode
+    keyboard.on_press_key('e', lambda e: set_command_mode('e'))
+    keyboard.on_press_key('l', lambda e: set_command_mode('l'))
+    keyboard.on_press_key('r', lambda e: set_command_mode('r'))
+    
     for node, parent in graph:
-        keyboard.on_press_key(f'{node}', lambda e, _node=node: swarm.set_leader(_node)) # Can also be set_root
+        def number_key_function(e, _node=node):
+            # Emergency stop certain Crazyflies
+            if command_mode == 'e':
+                swarm._cfs[f'radio://0/80/2M/E7E7E7E7{_node:02d}'].cf.loc.send_emergency_stop()
+            
+            # Set leader
+            elif command_mode == 'l':
+                swarm.set_leader(_node)
+            
+            # Set root
+            elif command_mode == 'r':
+                swarm.set_root(_node)
+
+        keyboard.on_press_key(f'{node}', number_key_function)
 
     # Adjust follower yaw
     # def increase_follower_yaw(e, i):
