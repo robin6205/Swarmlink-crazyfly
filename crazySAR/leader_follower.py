@@ -97,17 +97,27 @@ with CrazySAR(uris, graph, rods, flap_params) as swarm:
     logconf = dict()
 
     log_vars = {
-        'crazysar.t': 'float',
-        'crazysar.eR_geo': 'float',
-        'crazysar.ev1_geo': 'float',
-        'crazysar.ev2_geo': 'float',
-        # 'crazysar.F_d1': 'float',
-        # 'crazysar.F_d2': 'float',
-        # 'crazysar.F_d3': 'float',
+        'crazysar.t': 'FP16',
+        'crazysar.eR_geo': 'FP16',
+        'crazysar.ev1_geo': 'FP16',
+        'crazysar.ev2_geo': 'FP16',
+        # 'crazysar.F_d1': 'FP16',
+        # 'crazysar.F_d2': 'FP16',
+        # 'crazysar.F_d3': 'FP16',
+        # 'distObs.distEstX': 'FP16',
+        # 'distObs.distEstY': 'FP16',
+        # 'distObs.distEstZ': 'FP16',
+        # 'crazysar.re1': 'FP16',
+        # 'crazysar.re2': 'FP16',
+        # 'crazysar.re3': 'FP16',
+        # 'crazysar.rod1': 'FP16',
+        # 'crazysar.rod2': 'FP16',
+        # 'crazysar.rod3': 'FP16',
+        # 'crazysar.l': 'FP16',
     }
 
     for uri in uris:
-        file[uri] = open(f'crazySAR/log{uri[-2:]}.csv', 'w', newline='')
+        file[uri] = open(f'crazySAR/data/log{uri[-2:]}.csv', 'w', newline='')
         writer[uri] = csv.writer(file[uri])
         writer[uri].writerow(log_vars.keys())
 
