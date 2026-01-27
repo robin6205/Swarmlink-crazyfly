@@ -3,6 +3,7 @@ import keyboard
 import csv
 import numpy as np
 import json
+import sys
 
 import cflib.crtp
 from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
@@ -22,7 +23,7 @@ mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 
 # Get graph from JSON file
-with open("crazySAR/config.json", "r") as f:
+with open(f"crazySAR/{sys.argv[1]}.json", "r") as f:
     config = json.load(f)
 graph = config["graph"]
 rods = config["rods"]
