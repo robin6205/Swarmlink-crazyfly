@@ -15,11 +15,11 @@ host_name = '192.168.1.115'
 
 # change the URI. 
 # example: 'radio://0/80/2M/E7E7E7E705'
-uri = 'radio://0/80/2M/E7E7E7E7XX'
+uri = 'radio://0/80/2M/E7E7E7E711'
 
 # change the rigid body name to match Vicon object
 # example: 'cf05'
-rigid_body_name = 'cfXX'
+rigid_body_name = 'cf11'
 
 cflib.crtp.init_drivers()
 

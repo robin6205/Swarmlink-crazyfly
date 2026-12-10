@@ -16,34 +16,42 @@ mocap_system_type = 'vicon'
 host_name = '192.168.1.115'
 
 L =  'radio://0/80/2M/E7E7E7E711'
-F1 = 'radio://0/80/2M/E7E7E7E712'
+# F1 = 'radio://0/80/2M/E7E7E7E712'
 F2 = 'radio://0/80/2M/E7E7E7E713'
 F3 = 'radio://0/80/2M/E7E7E7E714'
 F4 = 'radio://0/80/2M/E7E7E7E716'
 
 uris = {
     L,
-    F1,
+    # F1,
     F2,
     F3,
     F4,
 }
 
 mocap_threads = {
-    L:  [MocapThread(mocap_system_type, host_name, 'cf11')],
-    F1: [MocapThread(mocap_system_type, host_name, 'cf12')],
-    F2: [MocapThread(mocap_system_type, host_name, 'cf13')],
-    F3: [MocapThread(mocap_system_type, host_name, 'cf14')],
-    F4: [MocapThread(mocap_system_type, host_name, 'cf15')],
+    L:  [MocapThread(mocap_system_type, host_name, 'cf1')],
+    # F1: [MocapThread(mocap_system_type, host_name, 'cf12')],
+    F2: [MocapThread(mocap_system_type, host_name, 'cf2')],
+    F3: [MocapThread(mocap_system_type, host_name, 'cf3')],
+    F4: [MocapThread(mocap_system_type, host_name, 'cf4')],
 }
 
 formation = {
     L:  [(0.0, 0.0, 0.0)],
-    F1: [(0.4, 0.0, -0.4)],
-    F2: [(0.0, -0.4, -0.4)],
-    F3: [(-0.4, 0.0, -0.4)],
-    F4: [(0.0, 0.4, -0.4)],
+    # F1: [(0.4, 0.0, -0.4)],
+    F2: [( 0.2, -0.2 * np.sqrt(3), -0.4)],
+    F3: [(-0.4,               0.0, -0.4)],
+    F4: [( 0.2,  0.2 * np.sqrt(3), -0.4)],
 }
+
+# colors = {
+#     L:  [0x00007F00],
+#     # F1: [0x00000000],
+#     F2: [0x007F007F],
+#     F3: [0x007F007F],
+#     F4: [0x007F007F],
+# }
 
 landing = False
 
@@ -55,6 +63,9 @@ def init(scf: SyncCrazyflie):
     # Set parameters
     cf.param.set_value('stabilizer.estimator', '2')
     cf.param.set_value('stabilizer.controller', '1') # 1: PID, 2: Mellinger, 5: Lee
+
+    if cf.link_uri == L:
+        cf.param.set_value('colorLedBot.wrgb8888', 0x007F007F)
 
     reset_estimator(cf)
 
