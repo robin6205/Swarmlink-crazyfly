@@ -3,19 +3,16 @@ Contains scripts to control one or more Crazyflies using cflib.
 
 
 ## Installation
-To get started, clone the repository. This project uses the `hyunlabutils` package which is a submodule, so be sure to clone with `--recursive`.
+Clone this repository. The `hyunlabutils` package is included in the checkout.
+
+```bash
+git clone https://github.com/robin6205/Swarmlink-crazyfly.git
+cd Swarmlink-crazyfly
 ```
-git clone --recursive https://github.com/Hyun-Research-Lab/crazyflie-scripts-cflib.git
-```
-If you already cloned the repository without `--recursive`, you can initialize and update the submodule with:
-```
-cd crazyflie-scripts-cflib
-git submodule init
-git submodule update
-```
-Next, create a virtual environment:
-```
-cd crazyflie-scripts-cflib
+
+Create a virtual environment:
+
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
