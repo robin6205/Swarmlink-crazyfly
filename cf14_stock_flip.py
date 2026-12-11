@@ -2,6 +2,7 @@
 
 from collections import deque
 from dataclasses import dataclass, field
+from itertools import combinations
 import math
 from threading import Lock
 import time
@@ -21,10 +22,14 @@ CLIMB_TIME = 0.25
 TURN_TIME = 0.72
 HANDOFF_TIME = 0.15
 RECOVERY_TIMEOUT = 2.7
+RETURN_TIME = 1.5
 MIN_FLIP_HEIGHT = 0.98
 FLIP_PREP_HEIGHT = 1.03
-MIN_PAIR_SEPARATION = 0.85
+MIN_PAIR_SEPARATION = 0.58
 PAIR_ABORT_SEPARATION = 0.50
+PAIR_HEADING_TOLERANCE = math.radians(8)
+MAX_FLIP_POSE_AGE = 0.25
+POST_FLIP_TRACKING_GRACE = 0.75
 MIN_THRUST = 10001
 MAX_THRUST = 60000
 
@@ -39,6 +44,8 @@ class FlipTarget:
     vicon_position: Callable[[float], tuple[float, float, float]]
     ground_z: float
     target: np.ndarray
+    name: str = 'CF14'
+    heading_offset: Callable[[], float | None] | None = None
 
 
 @dataclass
@@ -51,16 +58,20 @@ class FlipAttempt:
     last_pitch: float = 0.0
     exponent: float | None = None
     climb_samples: list = field(default_factory=list)
+    return_position: np.ndarray | None = field(default=None, init=False)
+    return_at: float | None = field(default=None, init=False)
 
-    def sample(self):
+    def sample(self, position=None, position_age=0.0):
         stamp, thrust, command_thrust, velocity, rates, attitude = self.plan.controller.sample()
-        position = np.array(self.plan.vicon_position(0.12))
+        position = np.array(self.plan.vicon_position(0.12) if position is None else position, dtype=float)
+        position += velocity * position_age
         if not self.plan.ground_z + 0.20 < position[2] < self.ceiling:
             raise RuntimeError('Stock flip crossed its launch-relative altitude limits.')
-        relative = self.heading.T @ attitude
-        pitch = math.atan2(-relative[2, 0], relative[0, 0])
-        self.pitch += math.remainder(pitch - self.last_pitch, math.tau)
-        self.last_pitch = pitch
+        if self.return_at is None:
+            relative = self.heading.T @ attitude
+            pitch = math.atan2(-relative[2, 0], relative[0, 0])
+            self.pitch += math.remainder(pitch - self.last_pitch, math.tau)
+            self.last_pitch = pitch
         return stamp, thrust, command_thrust, velocity, rates, attitude, position
 
     def calibrate(self, sample, elapsed, start):
@@ -88,13 +99,13 @@ class FlipAttempt:
         if speed > 0.0:
             attitude = attitude @ rotation(rates / speed, speed * min(now - stamp + 0.008, 0.035))
         rate, thrust = flip_setpoint(elapsed, position, velocity, attitude, self.heading,
-                                    self.plan.target, self.hover, self.exponent)
+                                    self.return_position, self.hover, self.exponent)
         roll, pitch, _ = np.degrees(rate)
         self.plan.controller.cf.commander.send_setpoint(float(roll), float(pitch), 0.0, thrust)
 
-    def hold(self, target):
+    def hold(self, target, *, current_position=None, duration=1.0):
         yaw = math.atan2(self.heading[1, 0], self.heading[0, 0])
-        self.plan.controller.hold_position(target, yaw)
+        self.plan.controller.hold_position(target, yaw, current_position=current_position, duration=duration)
 
 
 def attitude_matrix(quaternion):
@@ -290,9 +301,9 @@ class StockFlip:
             raise RuntimeError('Hover thrust is unstable or leaves too little control authority.')
         return hover
 
-    def run(self, scf, vicon_position, terminal, ground_z, hover_target):
+    def run(self, scf, vicon_position, terminal, ground_z, hover_target, *, flight_log=None):
         plan = FlipTarget(self, vicon_position, ground_z, np.array(hover_target))
-        return run_stock_flips((plan,), terminal)
+        return run_stock_flips((plan,), terminal, flight_log=flight_log)
 
     def level_attitude(self, vicon_position, ground_z, target):
         position = np.array(vicon_position(0.12))
@@ -308,14 +319,19 @@ class StockFlip:
         ceiling = max(ground_z + 1.50, vicon_position(0.12)[2] + 0.45)
         return execute_stock_flips((FlipAttempt(plan, heading, hover, ceiling),), terminal)
 
-    def hold_position(self, target, yaw=0.0):
+    def hold_position(self, target, yaw=0.0, *, current_position=None, duration=1.0):
+        # Queue yaw restoration without blocking the other aircraft's rate loop.
+        for name, value in self.original.items():
+            if name.startswith('pid_attitude.yaw_'):
+                self.cf.param.set_value(name, value)
         commander = self.cf.commander
-        commander.send_position_setpoint(*map(float, target), math.degrees(yaw))
+        current_position = target if current_position is None else current_position
+        commander.send_position_setpoint(*map(float, current_position), math.degrees(yaw))
         commander.send_notify_setpoint_stop()
-        self.cf.high_level_commander.go_to(*map(float, target), yaw, 1.0)
+        self.cf.high_level_commander.go_to(*map(float, target), yaw, duration)
 
 
-def cut_all(plans):
+def stop_motors(plans):
     for plan in plans:
         if plan.controller.scf.is_link_open():
             try:
@@ -324,19 +340,72 @@ def cut_all(plans):
                 pass
             except Exception as exc:
                 print(f'Could not deliver a motor stop to {plan.controller.cf.link_uri}. {exc}', flush=True)
+
+
+def cut_all(plans):
+    stop_motors(plans)
     raise EmergencyStop
 
 
-def run_stock_flips(plans, terminal):
+def closest_horizontal_pair(positions):
+    return min((math.dist(positions[i][:2], positions[j][:2]), i, j)
+               for i, j in combinations(range(len(positions)), 2))
+
+
+def checked_vicon_yaw(measured, estimated, offset):
+    if offset is not None and abs(math.remainder(measured - estimated, math.tau)) > PAIR_HEADING_TOLERANCE:
+        corrected_error = math.remainder(measured - offset - estimated, math.tau)
+        if abs(corrected_error) <= PAIR_HEADING_TOLERANCE:
+            return estimated
+    return measured
+
+
+def check_flip_formation(attempts, positions, check_vicon_yaw):
+    estimated_yaws = [math.atan2(attempt.heading[1, 0], attempt.heading[0, 0]) for attempt in attempts]
+    pairs = tuple(combinations(range(len(attempts)), 2))
+    heading_notes = []
+    if check_vicon_yaw:
+        measured_yaws = [attempt.plan.vicon_position.yaw() for attempt in attempts]
+        yaws = measured_yaws.copy()
+        for i, attempt in enumerate(attempts):
+            lookup = attempt.plan.heading_offset
+            yaws[i] = checked_vicon_yaw(measured_yaws[i], estimated_yaws[i], lookup() if lookup is not None else None)
+            if yaws[i] != measured_yaws[i]:
+                heading_notes.append(f'{attempt.plan.name} is using onboard heading {math.degrees(yaws[i]):+.1f}° '
+                                     f'after a Vicon heading jump to {math.degrees(measured_yaws[i]):+.1f}°.')
+        difference = max(abs(math.remainder(yaws[i] - yaws[j], math.tau)) for i, j in pairs)
+        error = max(abs(math.remainder(yaw - estimated, math.tau)) for yaw, estimated in zip(yaws, estimated_yaws))
+        if max(difference, error) > PAIR_HEADING_TOLERANCE:
+            headings = ', '.join(f'{attempt.plan.name} Vicon {math.degrees(measured):+.1f}° '
+                                 f'/ onboard {math.degrees(estimated):+.1f}°'
+                                 for attempt, measured, estimated in zip(attempts, measured_yaws, estimated_yaws))
+            raise RuntimeError(f'Formation headings are not aligned within 8°. {headings}.')
+
+    forward, left = attempts[0].heading[:, :2].T
+    positions = np.asarray(positions)
+    for i, j in pairs:
+        delta = positions[j] - positions[i]
+        yaw_difference = abs(math.remainder(estimated_yaws[i] - estimated_yaws[j], math.tau))
+        if (abs(delta @ left) < MIN_PAIR_SEPARATION or abs(delta[2]) > 0.12
+                or yaw_difference > PAIR_HEADING_TOLERANCE or (i == 0 and abs(delta @ forward) > 0.25)):
+            raise RuntimeError(f'{attempts[i].plan.name} and {attempts[j].plan.name} must have matching headings, '
+                               f'level altitudes and at least {MIN_PAIR_SEPARATION:.2f} m of side spacing.')
+    return heading_notes
+
+
+def run_stock_flips(plans, terminal, group_positions=None, *, recent_positions=None, recovery_positions=None,
+                    flight_log=None):
     lead = plans[0].controller
     logging = []
     configured = []
     executing = False
+    if flight_log is not None:
+        flight_log.event('Stock flip hover checks started')
     try:
         for plan in plans:
             height = plan.vicon_position(0.12)[2] - plan.ground_z
             if height < MIN_FLIP_HEIGHT:
-                raise RuntimeError(f'Vicon reads {height:.2f} m above launch. Set the flip height and settle first.')
+                raise RuntimeError(f'Vicon reads {plan.name} at {height:.2f} m above launch. Set the flip height and settle first.')
         for plan in plans:
             stock = plan.controller
             with stock.lock:
@@ -350,6 +419,8 @@ def run_stock_flips(plans, terminal):
                 raise RuntimeError('A radio link closed during the hover check.')
             keys = lead.read_keys(lead.scf, terminal, min(remaining, 0.04))
             if keys == b'' or b'l' in (keys or b''):
+                if flight_log is not None:
+                    flight_log.event('Landing requested during stock flip hover checks')
                 return True
             if any(np.linalg.norm(np.array(plan.vicon_position(0.12)) - plan.target) > 0.10 for plan in plans):
                 raise RuntimeError('A Crazyflie moved during the hover check.')
@@ -371,20 +442,26 @@ def run_stock_flips(plans, terminal):
             yaw = math.atan2(attitude[1, 0], attitude[0, 0])
             ceiling = max(plan.ground_z + 1.50, plan.vicon_position(0.12)[2] + 0.45)
             attempts.append(FlipAttempt(plan, rotation(UP, yaw), hover, ceiling))
-        if len(attempts) == 2:
-            first, second = attempts
-            left = np.array(second.plan.vicon_position(0.12)) - np.array(first.plan.vicon_position(0.12))
-            if (left @ first.heading[:, 1] < MIN_PAIR_SEPARATION or abs(left @ first.heading[:, 0]) > 0.25
-                    or abs(left[2]) > 0.12 or first.heading[:, 0] @ second.heading[:, 0] < math.cos(math.radians(15))):
-                raise RuntimeError('Pair must be level, facing the same way, and separated side by side.')
+        if len(attempts) > 1:
+            positions = group_positions(0.10) if group_positions is not None else [plan.vicon_position(0.12) for plan in plans]
+            for note in check_flip_formation(attempts, positions, group_positions is not None):
+                print(note, flush=True)
+                if flight_log is not None:
+                    flight_log.event(note)
         executing = True
-        return execute_stock_flips(attempts, terminal)
+        return execute_stock_flips(attempts, terminal, group_positions,
+                                   recent_positions=recent_positions, recovery_positions=recovery_positions,
+                                   flight_log=flight_log)
     except EmergencyStop:
+        if flight_log is not None and not executing:
+            flight_log.event('Emergency motor stop during stock flip hover checks')
         if len(plans) > 1 and not executing:
             cut_all(plans)
         raise
     except RuntimeError as exc:
         print(f'Stock flip refused. {exc}', flush=True)
+        if flight_log is not None:
+            flight_log.event(f'Stock flip refused. {exc}')
         return False
     finally:
         for stock in configured:
@@ -398,12 +475,30 @@ def run_stock_flips(plans, terminal):
                 stock.log.stop()
 
 
-def execute_stock_flips(attempts, terminal):
+def settled_after_flip(sample):
+    return sample[5][2, 2] > 0.985 and np.linalg.norm(sample[4]) < math.radians(35) and np.linalg.norm(sample[3]) < 0.26
+
+
+def ready_for_position_hold(sample):
+    return sample[5][2, 2] > math.cos(math.radians(30)) and np.linalg.norm(sample[4]) < math.radians(60)
+
+
+def execute_stock_flips(attempts, terminal, group_positions=None, *, recent_positions=None, recovery_positions=None,
+                        flight_log=None):
     plans = tuple(attempt.plan for attempt in attempts)
     lead = plans[0].controller
     land_requested = turn_started = False
+    bridging_tracking = False
+    recovery_tracking_lost_at = None
     start = next_command = time.monotonic()
-    print(f'Stock flip starting for {len(attempts)} Crazyflie(s). k cuts the motors.', flush=True)
+    closest = math.inf
+
+    def report(message):
+        print(message, flush=True)
+        if flight_log is not None:
+            flight_log.event(message)
+
+    report(f'Stock flip starting for {len(attempts)} Crazyflie(s). k cuts the motors.')
     try:
         while all(plan.controller.scf.is_link_open() for plan in plans):
             timeout = max(0.0, next_command - time.monotonic())
@@ -420,66 +515,142 @@ def execute_stock_flips(attempts, terminal):
                 now = time.monotonic()
                 if now < next_command:
                     continue
-                if now - next_command > 0.06:
+                all_returning = all(attempt.return_at is not None for attempt in attempts)
+                if now - next_command > 0.06 and not all_returning:
                     raise RuntimeError('Stock flip command timing stalled.')
                 next_command = now + CONTROL_PERIOD
                 elapsed = now - start - HANDOFF_TIME
-                samples = [attempt.sample() for attempt in attempts]
-                if len(samples) == 2 and np.linalg.norm(samples[0][-1][:2] - samples[1][-1][:2]) < PAIR_ABORT_SEPARATION:
-                    raise RuntimeError('Crazyflies crossed the pair flip separation limit.')
+                if group_positions is None:
+                    samples = [attempt.sample() for attempt in attempts]
+                else:
+                    try:
+                        frame = group_positions(0.10)
+                    except RuntimeError:
+                        if all_returning and recovery_positions is not None:
+                            try:
+                                frame = recovery_positions()
+                            except RuntimeError as exc:
+                                if not all(ready_for_position_hold(plan.controller.sample()) for plan in plans):
+                                    raise
+                                report(f'{exc} Landing from upright recovery.')
+                                return True
+                            samples = [attempt.sample(position) for attempt, position in zip(attempts, frame, strict=True)]
+                            if recovery_tracking_lost_at is None:
+                                recovery_tracking_lost_at = now
+                                report('Vicon gap during onboard return. Monitoring with onboard position estimates.')
+                        elif not turn_started or recent_positions is None:
+                            raise
+                        else:
+                            poses = recent_positions(MAX_FLIP_POSE_AGE)
+                            samples = [attempt.sample(position, max(0.0, now - pose_time))
+                                       for attempt, (pose_time, position) in zip(attempts, poses, strict=True)]
+                            if not bridging_tracking:
+                                report('Bridging a short Vicon pose gap with onboard velocity.')
+                            bridging_tracking = True
+                    else:
+                        samples = [attempt.sample(position) for attempt, position in zip(attempts, frame, strict=True)]
+                        if bridging_tracking or recovery_tracking_lost_at is not None:
+                            report('Vicon formation tracking restored.')
+                        bridging_tracking = False
+                        recovery_tracking_lost_at = None
+                active = [(attempt, sample) for attempt, sample in zip(attempts, samples) if attempt.return_at is None]
+                positions = [sample[-1] for sample in samples]
+                if attempts[0].return_position is None:
+                    for attempt, position in zip(attempts, positions):
+                        attempt.return_position = position
+                if len(samples) > 1:
+                    spacing, first, second = closest_horizontal_pair(positions)
+                    closest = min(closest, spacing)
+                    if spacing < PAIR_ABORT_SEPARATION:
+                        offsets = []
+                        for index in (first, second):
+                            delta = positions[index] - attempts[index].return_position
+                            offset = ', '.join(f'{value:+.2f}' for value in delta)
+                            offsets.append(f'{plans[index].name} ({offset}) m')
+                        phase = 'climb' if not turn_started else 'rotation' if elapsed <= CLIMB_TIME + TURN_TIME else 'recovery'
+                        report(f'Pair spacing {spacing:.2f} m in {phase}, {now - start:.2f} s after start. '
+                               f'XYZ displacement from start: {", ".join(offsets)}.')
+                        if (spacing >= 0.28 and phase != 'rotation'
+                                and all(settled_after_flip(sample) for sample in samples)):
+                            for attempt, position in zip(attempts, positions):
+                                attempt.hold(position)
+                            report('All Crazyflies are upright. Landing at their current positions.')
+                            return True
+                        raise RuntimeError('Crazyflies crossed the pair flip separation limit.')
 
                 if land_requested and not turn_started:
                     for attempt in attempts:
-                        attempt.hold(attempt.plan.target)
+                        attempt.hold(attempt.return_position)
                     return True
                 if elapsed >= 0.0:
                     try:
-                        for attempt, sample in zip(attempts, samples):
+                        for attempt, sample in active:
                             attempt.calibrate(sample, elapsed, start)
                     except RuntimeError as exc:
                         if turn_started or any(sample[5][2, 2] < 0.94 for sample in samples):
                             raise
                         for attempt in attempts:
-                            attempt.hold(attempt.plan.target)
-                        print(f'Stock flip canceled during the upright climb. {exc}', flush=True)
+                            attempt.hold(attempt.return_position)
+                        report(f'Stock flip canceled during the upright climb. {exc}')
                         return land_requested
 
-                if elapsed >= CLIMB_TIME:
+                if elapsed >= CLIMB_TIME and not turn_started:
                     if any(attempt.exponent is None for attempt in attempts):
                         raise RuntimeError('The stock flip calibration did not complete.')
                     turn_started = True
+                    if flight_log is not None:
+                        flight_log.event('Stock flip rotation started')
                 if elapsed > CLIMB_TIME + TURN_TIME:
-                    settled = all(
-                        sample[5][2, 2] > 0.985 and np.linalg.norm(sample[4]) < math.radians(35)
-                        and np.linalg.norm(sample[3]) < 0.26
-                        for sample in samples
-                    )
-                    if settled and all(
-                        abs(attempt.pitch - math.tau) < math.radians(25)
-                        and np.linalg.norm(sample[-1] - attempt.plan.target) < 0.15
-                        for attempt, sample in zip(attempts, samples)
-                    ):
-                        for attempt in attempts:
-                            attempt.hold(attempt.plan.target)
-                        print('Stock front flip complete. Hovering.', flush=True)
-                        return land_requested
-                    if elapsed > CLIMB_TIME + TURN_TIME + RECOVERY_TIMEOUT:
-                        if settled:
-                            for attempt, sample in zip(attempts, samples):
-                                attempt.hold(sample[-1])
-                            print('Stock flip did not fully recover. Landing from upright flight.', flush=True)
+                    for attempt, sample in active:
+                        if ready_for_position_hold(sample):
+                            attempt.hold(attempt.return_position, current_position=sample[-1], duration=RETURN_TIME)
+                            attempt.return_at = now + RETURN_TIME
+                            if flight_log is not None:
+                                flight_log.record('flip_return', attempt.plan.name.lower(), attempt.return_position)
+                    if all(attempt.return_at is not None for attempt in attempts):
+                        if land_requested:
                             return True
-                        raise RuntimeError('Stock flip failed to return upright and settle.')
+                        if recovery_tracking_lost_at is not None:
+                            if now - recovery_tracking_lost_at >= POST_FLIP_TRACKING_GRACE:
+                                if all(ready_for_position_hold(sample) for sample in samples):
+                                    report('Vicon did not recover during the onboard return. Landing from upright recovery.')
+                                    return True
+                                raise RuntimeError('Vicon did not recover and the aircraft could not land upright.')
+                        elif not bridging_tracking and now >= max(attempt.return_at for attempt in attempts) + 0.25:
+                            error = max(np.linalg.norm(position - attempt.return_position)
+                                        for attempt, position in zip(attempts, positions))
+                            spacing = f' Closest pair spacing {closest:.2f} m.' if len(attempts) > 1 else ''
+                            rotation_complete = all(abs(attempt.pitch - math.tau) < math.radians(25) for attempt in attempts)
+                            outcome = 'Stock front flip complete.' if rotation_complete else 'Stock flip recovered with incomplete rotation.'
+                            report(f'{outcome} Onboard position hold active. '
+                                   f'Maximum error from pre-flip positions {error:.2f} m.{spacing}')
+                            return False
+                    elif elapsed > CLIMB_TIME + TURN_TIME + RECOVERY_TIMEOUT:
+                        unrecovered = [attempt.plan for attempt in attempts if attempt.return_at is None]
+                        for attempt, sample in active:
+                            if attempt.return_at is None:
+                                tilt = math.degrees(math.acos(float(np.clip(sample[5][2, 2], -1.0, 1.0))))
+                                rate = math.degrees(np.linalg.norm(sample[4]))
+                                report(f'{attempt.plan.name} recovery timed out. '
+                                       f'Tilt {tilt:.0f}°, rotation rate {rate:.0f}°/s.')
+                        if len(unrecovered) == len(attempts):
+                            raise RuntimeError('Stock flip failed to regain an upright attitude with a low rotation rate.')
+                        report('Stopping unrecovered aircraft and landing those that regained upright control.')
+                        stop_motors(unrecovered)
+                        return True
 
-                for attempt, sample in zip(attempts, samples):
-                    attempt.send(sample, elapsed, now)
+                for attempt, sample in active:
+                    if attempt.return_at is None:
+                        attempt.send(sample, elapsed, now)
             except KeyboardInterrupt:
                 land_requested = True
         raise RuntimeError('A radio link closed during the stock flip.')
     except EmergencyStop:
+        if flight_log is not None:
+            flight_log.event('Emergency motor stop during stock flip')
         if len(plans) > 1:
             cut_all(plans)
         raise
     except (Exception, KeyboardInterrupt) as exc:
-        print(str(exc) or 'Stock flip interrupted.', flush=True)
+        report(str(exc) or 'Stock flip interrupted.')
         cut_all(plans)
